@@ -1,36 +1,88 @@
-# Blank website
+# Ansh Kamkar — Experimental Digital Portfolio
 
-A clean HTML, CSS and JavaScript starting point with Vite's live reload.
-No framework, accounts, database or external services are needed.
+A single-page interactive portfolio: a clear optical glass prism, a cursor-driven light source, a deck of five real 3D glass project cards, and an editorial case-file view for each project. Built with plain HTML, CSS and JavaScript plus Three.js r170 through an import map.
+
+Everything for the page lives in **`index.html`**. All project content lives in **`projects.js`**.
 
 ## Run locally
 
 ```sh
-bun install
-bun run dev
+bun run dev        # or: npm run dev  /  node server.mjs
 ```
 
-Open the URL printed by Vite. The server binds to `0.0.0.0` so it also works
-in a Freebuff Cloud preview.
+Open <http://localhost:3000>. No install or build step is required. `server.mjs` is a tiny static file server with no dependencies.
 
-## Make it yours
+The browser needs internet access for:
 
-- `index.html` — page content, title and description.
-- `src/style.css` — styles, colors and typography.
-- `src/main.js` — browser behavior and the stylesheet import.
-- `public/` — create this folder for images and other static files.
+- Three.js r170 and opentype.js, loaded through the import map in `<head>` from jsDelivr.
+- Inter Tight (800/900), Cormorant Garamond (roman + italic) and IBM Plex Mono, loaded from Google Fonts.
+- The Inter Tight TTF used to build the extruded 3D name, fetched from Google's font CDN. If that request fails, the 3D type falls back to Helvetiker Bold; if WebGL itself is unavailable, the typographic hero fallback remains visible and the project index still opens the case files.
 
-Replace the greeting with your website. Add a framework only if your project
-needs one.
+## Project deck
+
+The Selected Work scene is one interactive deck of five clear glass cards in Three.js. Each card is a separate 3D object: an extruded rounded-rectangle slab with real thickness and bevels, a clear physical glass material, printed card faces, and a thin spectral edge line.
+
+- **Desktop / tablet:** the cards form an overlapping fan. Raycasting finds the card under the pointer. That card lifts about 55px, scales to 1.06, tilts toward the cursor, brightens its edge and reflections, and its neighbours move apart.
+- **Mobile:** the same five 3D cards form a stacked deck. The selected card comes forward. Tap a card to open it, or use the horizontal project index below the deck.
+- **Click / tap:** the selected card moves forward to the centre, turns front-facing and expands to fill the viewport. The case file then fades in. Closing with `[ CLOSE ]` or `Escape` reverses the motion and returns every card to its place. Other cards cannot be activated during the transition.
+- **Keyboard:** every card has a real button in the project index. Focus or hover a tab to lift its card; press Enter to open the case file. Focus returns to the trigger after closing.
+
+## Edit project content
+
+Open **`projects.js`**. The deck cards and every case file are generated from the same list, in `order`. Each entry supports:
+
+| Field | Purpose |
+| --- | --- |
+| `id`, `order` | Unique id and display position (1 = first card). |
+| `name`, `lower`, `tagline` | Card wordmark, keep-lowercase flag (for `focusknob.`), and the serif italic line. |
+| `category`, `year` | Editorial metadata. `year: null` shows `[ ADD YEAR ]`. |
+| `description` | One-line factual summary, also used as the lead when `overview` is missing. |
+| `overview`, `motivation` | Long-form copy. `null` shows a designed placeholder. |
+| `features` | Array of strings. Items like `[ ADD FEATURE ]` show as dashed placeholders. |
+| `technologies` | Array of names. An empty array shows placeholder chips. |
+| `process` | `[{ title, text }]`. An empty array shows the three placeholder steps. |
+| `thumbnail` | Image path for the card face, or `null` for the typographic face. |
+| `heroImage` | Image path for the large detail image, or `null` for the placeholder. |
+| `screenshots` | `[{ src, alt }]` or plain paths. Empty shows two designed placeholders. |
+| `github`, `liveDemo` | URLs, or `null` for `[ ADD GITHUB LINK ]` / `[ ADD LIVE DEMO LINK ]`. |
+| `accent` | Small spectral accent used on that card's edge. |
+
+Put real images in `assets/` (or `public/`); the build copies them into `dist/`. No screenshots, technologies, links, years or results have been invented — missing content is shown as a placeholder.
+
+Other editable data in `index.html`: `SKILLS`, `INTERESTS`, `CONTACT_LINKS`, `SCENES`, `DEFAULT_PROCESS` and the portrait placeholder.
+
+## Art direction
+
+- Background `#000000`, white type, clear glass, restrained orange / violet / blue refraction only.
+- Layout: content max-width 1100px, generous negative space, asymmetric editorial columns, thin separators, no boxed project grid or dashboard panels.
+- Display face: Inter Tight 900 (800 for secondary names). Editorial face: Cormorant Garamond 500 roman and italic. Technical labels: IBM Plex Mono.
+- The hero prism is original geometry: a twisted, double-terminated hexagonal crystal with every ridge chamfered in code, rendered with a physical transmission material (`transmission: 1`, IOR 1.54, `dispersion`, thickness, clearcoat) and a procedural HDR strip-light environment.
+- The cursor drives a white point light plus faint warm and cool companion lights. The same pointer tilts the prism, the glass cards and the far-typography layer in opposite directions.
+- Scene transitions blend through one fixed WebGL canvas. Rendering pauses while the case file or mobile menu is open, and when the tab is hidden.
+
+## Accessibility and responsiveness
+
+- Keyboard navigable header, menu, deck index, case file and footer. `Escape` closes the menu and the case file; focus returns to the trigger after closing.
+- The case file uses a real `<dialog>` with a sticky close bar, a visible close button and `Escape` support.
+- Mobile keeps the 3D deck as a stacked, tappable deck and adds a horizontally scrollable project index. Tablet uses the overlapping fan with lower-detail card geometry.
+- Mobile hides mouse-only decoration, reduces geometry segments, caps device pixel ratio at 1.5 (desktop at 2).
+- `prefers-reduced-motion` removes reveals, autonomous rotation, floating, the cursor aura and smooth scrolling, and shortens the card transition.
 
 ## Build and publish
 
 ```sh
-bun run build
-bun run preview
+bun run build      # copies index.html and projects.js (+ optional assets/ or public/) into dist/
+bun run preview    # serves dist/ on port 3000
 ```
 
-The build produces `dist/`. When the user asks to publish on Freebuff Sites,
-use `sites_deploy` with `deploy.json`. Its tiny `worker/index.js` serves the
-built assets through the platform's `ASSETS` binding. No integrations or
-secrets are required. Other static hosts can serve `dist/` directly.
+There is no bundling. `deploy.json` and `worker/index.js` serve `dist/` through Freebuff Sites when published; any static host can serve `dist/` as-is.
+
+## Files
+
+| Path | Purpose |
+| --- | --- |
+| `index.html` | The complete site: markup, CSS, interface logic and the WebGL scene |
+| `projects.js` | Editable project data for the deck cards and case files |
+| `server.mjs` | Zero-dependency static dev/preview server |
+| `scripts/build.mjs` | Copies the site and optional assets into `dist/` |
+| `worker/index.js`, `deploy.json` | Freebuff Sites static asset worker |

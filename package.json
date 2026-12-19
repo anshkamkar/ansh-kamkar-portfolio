@@ -1,14 +1,11 @@
 {
-  "name": "blank-website",
+  "name": "ansh-kamkar-portfolio",
   "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
-    "build": "vite build",
-    "preview": "vite preview --host 0.0.0.0"
-  },
-  "devDependencies": {
-    "vite": "^8.3.0"
+    "dev": "node server.mjs",
+    "build": "node scripts/build.mjs",
+    "preview": "SERVE_DIR=dist node server.mjs"
   }
 }
