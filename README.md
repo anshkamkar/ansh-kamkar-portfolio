@@ -1,6 +1,6 @@
 # Ansh Kamkar — Experimental Digital Portfolio
 
-A single-page interactive portfolio: a clear optical glass prism, a cursor-driven light source, a deck of five real 3D glass project cards, and an editorial case-file view for each project. Built with plain HTML, CSS and JavaScript plus Three.js r170 through an import map.
+A single-page interactive portfolio: a giant editorial serif name (Bodoni Moda) as the whole opening composition, a cursor-driven light source, a deck of five real 3D glass project cards, and an editorial case-file view for each project. Built with plain HTML, CSS and JavaScript plus Three.js r170 through an import map.
 
 Everything for the page lives in **`index.html`**. All project content lives in **`projects.js`**.
 
@@ -14,9 +14,10 @@ Open <http://localhost:3000>. No install or build step is required. `server.mjs`
 
 The browser needs internet access for:
 
-- Three.js r170 and opentype.js, loaded through the import map in `<head>` from jsDelivr.
-- Inter Tight (800/900), Cormorant Garamond (roman + italic) and IBM Plex Mono, loaded from Google Fonts.
-- The Inter Tight TTF used to build the extruded 3D name, fetched from Google's font CDN. If that request fails, the 3D type falls back to Helvetiker Bold; if WebGL itself is unavailable, the typographic hero fallback remains visible and the project index still opens the case files.
+- Three.js r170, loaded through the import map in `<head>` from jsDelivr.
+- Bodoni Moda (roman + italic), Inter Tight (800/900), Cormorant Garamond (roman + italic) and IBM Plex Mono, loaded from Google Fonts.
+
+The name in the hero is flat HTML typography, so it stays visible even if WebGL is unavailable. In that case the project index still opens the case files.
 
 ## Project deck
 
@@ -56,8 +57,9 @@ Other editable data in `index.html`: `SKILLS`, `INTERESTS`, `CONTACT_LINKS`, `SC
 - Background `#000000`, white type, clear glass, restrained orange / violet / blue refraction only.
 - Layout: content max-width 1100px, generous negative space, asymmetric editorial columns, thin separators, no boxed project grid or dashboard panels.
 - Display face: Inter Tight 900 (800 for secondary names). Editorial face: Cormorant Garamond 500 roman and italic. Technical labels: IBM Plex Mono.
-- The hero prism is original geometry: a twisted, double-terminated hexagonal crystal with every ridge chamfered in code, rendered with a physical transmission material (`transmission: 1`, IOR 1.54, `dispersion`, thickness, clearcoat) and a procedural HDR strip-light environment.
-- The cursor drives a white point light plus faint warm and cool companion lights. The same pointer tilts the prism, the glass cards and the far-typography layer in opposite directions.
+- Hero typography: "ANSH KAMKAR" is flat, 2D white HTML type in Bodoni Moda (weight 500) on pure black, fitted to almost the full viewport width on one line on tablet and desktop. On small screens it becomes two centred lines (ANSH above KAMKAR). Letters appear with a slow, soft fade-and-rise stagger. Nothing overlaps the name.
+- The hero has no 3D object, no beam and no photo. The WebGL canvas starts empty in the opening scene. The glass playing-card object (clear glass slab with chrome rim and hairline frame) is still used in the Introduction, About portrait slot and Contact sections.
+- The cursor drives a white point light plus faint warm and cool companion lights. The pointer tilts the glass deck and the glass object in the later scenes.
 - Scene transitions blend through one fixed WebGL canvas. Rendering pauses while the case file or mobile menu is open, and when the tab is hidden.
 
 ## Accessibility and responsiveness

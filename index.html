@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#000000" />
     <meta name="color-scheme" content="dark" />
-    <title>Ansh Kamkar — Creative Developer, AI &amp; ML Student</title>
-    <meta name="description" content="Ansh Kamkar is a creative developer and AI &amp; ML engineering student at MIT ADT University. An experimental portfolio of glass, light and interactive software." />
+    <title>Ansh Kamkar — AI &amp; ML Student, Independent App Developer</title>
+    <meta name="description" content="Ansh Kamkar is an AI &amp; ML student and independent app developer at MIT ADT University. A portfolio of glass, light and interactive software." />
     <meta name="author" content="Ansh Kamkar" />
     <meta property="og:title" content="Ansh Kamkar — Creative Developer" />
     <meta property="og:description" content="An experimental digital portfolio. Clear glass, cursor light and things I've built." />
@@ -15,14 +15,13 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=IBM+Plex+Mono:wght@400;500&family=Inter+Tight:wght@800;900&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400;0,6..96,500;1,6..96,400;1,6..96,500&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=IBM+Plex+Mono:wght@400;500&family=Inter+Tight:wght@800;900&display=swap" rel="stylesheet" />
     <script>document.documentElement.classList.add('js');</script>
     <script type="importmap">
       {
         "imports": {
           "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-          "opentype": "https://cdn.jsdelivr.net/npm/opentype.js@1.3.4/dist/opentype.module.js"
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
         }
       }
     </script>
@@ -33,7 +32,7 @@
   --bg:#000;--ink:#fff;--muted:rgba(255,255,255,.6);--dim:rgba(255,255,255,.38);--faint:rgba(255,255,255,.2);--line:rgba(255,255,255,.14);
   --orange:#ff7a2e;--violet:#8b6cff;--blue:#4f8cff;
   --pad:clamp(20px,4vw,64px);--header-h:76px;--maxw:1100px;--edge:max(var(--pad),calc((100vw - var(--maxw)) / 2));
-  --font-display:'Inter Tight','Arial Narrow',Impact,sans-serif;--font-serif:'Cormorant Garamond',Georgia,'Times New Roman',serif;--font-mono:'IBM Plex Mono',ui-monospace,'Courier New',monospace;
+  --font-display:'Inter Tight','Arial Narrow',Impact,sans-serif;--font-serif:'Cormorant Garamond',Georgia,'Times New Roman',serif;--font-editorial:'Bodoni Moda',Didot,'Bodoni 72','Times New Roman',serif;--font-mono:'IBM Plex Mono',ui-monospace,'Courier New',monospace;
   --ease:cubic-bezier(.16,1,.3,1);--ease-soft:cubic-bezier(.22,.61,.36,1);
 }
 html{background:#000;color-scheme:dark;scroll-behavior:smooth;scrollbar-gutter:stable;overflow-x:clip;-webkit-text-size-adjust:100%}
@@ -97,7 +96,8 @@ section:focus{outline:none}
 .menu-toggle.is-open span:last-child{transform:translateY(-3px) rotate(-45deg)}
 
 /* ---------- progress rail ---------- */
-.progress-rail{position:fixed;right:clamp(10px,1vw,20px);top:50%;transform:translateY(-50%);z-index:40;display:flex;align-items:center;gap:10px;pointer-events:none}
+.progress-rail{position:fixed;right:clamp(10px,1vw,20px);top:50%;transform:translateY(-50%);z-index:1;display:flex;align-items:center;gap:10px;pointer-events:none;opacity:1;transition:opacity .5s ease}
+.progress-rail.is-hero{opacity:0}
 .rail-track{width:1px;height:140px;background:rgba(255,255,255,.14);position:relative;overflow:hidden}
 .rail-track i{position:absolute;inset:0;background:linear-gradient(to bottom,var(--orange),var(--violet),var(--blue));transform-origin:top center;transform:scaleY(0)}
 .rail-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:13px;align-items:flex-end}
@@ -122,31 +122,25 @@ section:focus{outline:none}
 .scene{position:relative;z-index:2}
 #main,.site-header,.progress-rail{transition:opacity .22s ease}
 .deck-transition #main,.deck-transition .site-header,.deck-transition .progress-rail,.deck-transition .cursor-aura,.deck-transition .grain{opacity:0 !important;pointer-events:none}
-.hero{height:100svh;min-height:640px}
-.hero-fallback{position:absolute;inset:0;z-index:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;user-select:none;font-family:var(--font-display);font-weight:900;text-transform:uppercase;line-height:.8;letter-spacing:-.06em;color:#fff;transition:opacity .9s ease}
-.hero-fallback span:first-child{font-size:clamp(4.6rem,17.5vw,20rem);margin-right:.35em}
-.hero-fallback span:last-child{font-size:clamp(3.9rem,15.6vw,18rem);margin-left:.25em}
-.gl-ready .hero-fallback{opacity:0}
-.no-webgl .hero-fallback{opacity:1 !important}
-.hero-meta{position:absolute;top:calc(var(--header-h) + 24px);z-index:4;font-size:clamp(9px,.66vw,11px);letter-spacing:.15em;line-height:1.9;text-transform:uppercase;pointer-events:none}
-.hero-meta p{margin:0}
-.hero-meta--left{left:var(--edge)}
-.hero-meta--left p:first-child{color:#fff;margin-bottom:8px}
-.hero-meta--right{right:var(--edge);text-align:right}
-.hero-meta--right p:first-child{font-family:var(--font-serif);font-style:italic;font-weight:500;text-transform:none;letter-spacing:-.012em;line-height:1.08;font-size:clamp(1.08rem,1.38vw,1.36rem);color:rgba(255,255,255,.8);margin-bottom:12px}
-.hero-meta .tiny{font-size:.84em;color:rgba(255,255,255,.34)}
+.hero{height:100svh;min-height:620px;overflow:hidden}
+.hero-top{position:absolute;top:calc(var(--header-h) + clamp(14px,2.6vh,32px));left:var(--pad);right:var(--pad);z-index:4;display:flex;justify-content:space-between;align-items:flex-start;gap:24px;pointer-events:none}
+.hero-role{margin:0;font-size:clamp(9px,.66vw,11px);letter-spacing:.16em;line-height:1.85;text-transform:uppercase;color:rgba(255,255,255,.58)}
+.hero-role .bracket{color:rgba(255,255,255,.36)}
+.hero-role .hero-role-id{display:block;color:#fff;margin-bottom:7px}
 .bracket{color:rgba(255,255,255,.4)}
-.hero-mid-note{position:absolute;left:var(--edge);top:50%;z-index:4;writing-mode:vertical-rl;transform:translateY(-50%) rotate(180deg);font-size:clamp(8px,.56vw,10px);letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.34);white-space:nowrap;pointer-events:none}
-.hero-tagline{position:absolute;left:var(--edge);bottom:84px;z-index:5;margin:0;max-width:280px;font-family:var(--font-serif);font-style:italic;font-weight:500;font-size:clamp(1.4rem,2.05vw,2.05rem);line-height:1.02;letter-spacing:-.012em;color:rgba(255,255,255,.88);pointer-events:none}
+.hero-note{margin:0;text-align:right;font-family:var(--font-editorial);font-style:italic;font-weight:400;font-size:clamp(1.1rem,1.7vw,1.72rem);line-height:1.12;letter-spacing:.004em;color:rgba(255,255,255,.86)}
+.hero-type{position:absolute;left:0;right:0;top:47%;transform:translateY(-50%);z-index:2;display:flex;justify-content:center;align-items:baseline;gap:.16em;pointer-events:none;user-select:none;font-family:var(--font-editorial);font-weight:500;font-size:clamp(3.3rem,12.7vw,22rem);text-transform:uppercase;line-height:.82;letter-spacing:-.018em;color:#fff;white-space:nowrap}
+.hero-word{display:inline-block}
+.hero-word .ch{display:inline-block}
+.js .hero-word .ch{opacity:0;transform:translateY(.12em);transition:opacity 1.15s var(--ease-soft),transform 1.5s var(--ease);transition-delay:calc(var(--i,0) * 65ms)}
+.js.gl-ready .hero-word .ch,.js.no-webgl .hero-word .ch{opacity:1;transform:none}
+.hero-bottom{position:absolute;left:var(--pad);right:var(--pad);bottom:clamp(22px,4vh,42px);z-index:4;display:flex;justify-content:space-between;align-items:flex-end;gap:24px;pointer-events:none}
+.hero-tagline{z-index:5;margin:0;max-width:300px;font-family:var(--font-editorial);font-style:italic;font-weight:400;font-size:clamp(1.35rem,2.05vw,2.1rem);line-height:1.04;letter-spacing:-.005em;color:rgba(255,255,255,.88);pointer-events:none}
 .hero-tagline::before{content:'[ NOTE ]';display:block;margin-bottom:8px;font-family:var(--font-mono);font-style:normal;font-weight:400;font-size:clamp(8px,.56vw,10px);letter-spacing:.2em;color:rgba(255,255,255,.36)}
-.scroll-cue{position:absolute;left:var(--edge);bottom:30px;z-index:5;display:inline-flex;align-items:center;gap:16px;text-decoration:none;color:rgba(255,255,255,.72);font-size:clamp(9px,.62vw,10px);letter-spacing:.19em;text-transform:uppercase;padding:6px 0}
-.scroll-line{display:block;width:62px;height:1px;background:rgba(255,255,255,.2);position:relative;overflow:hidden}
-.scroll-line i{position:absolute;left:0;top:0;width:22px;height:1px;background:#fff;animation:scrollDot 2.6s var(--ease-soft) infinite}
-@keyframes scrollDot{0%{transform:translateX(-110%)}55%,100%{transform:translateX(300%)}}
-.hero-hint{position:absolute;right:var(--edge);bottom:34px;z-index:5;display:flex;align-items:center;gap:10px;font-size:clamp(8px,.6vw,10px);letter-spacing:.18em;text-transform:uppercase;color:rgba(255,255,255,.44);pointer-events:none}
-.hero-hint::before{content:'';width:5px;height:5px;border-radius:50%;background:linear-gradient(135deg,var(--orange),var(--violet),var(--blue));box-shadow:0 0 12px rgba(255,255,255,.35)}
-.hint-touch{display:none}
-@media (hover:none){.hint-mouse{display:none}.hint-touch{display:inline}}
+.hero .scroll-cue{z-index:5;display:inline-flex;align-items:center;gap:12px;text-decoration:none;color:rgba(255,255,255,.72);font-size:clamp(9px,.62vw,10px);letter-spacing:.19em;text-transform:uppercase;padding:6px 0;pointer-events:auto;transition:color .35s ease}
+.hero .scroll-cue:hover{color:#fff}
+.scroll-arrow{display:inline-block;font-size:1.15em;line-height:1;animation:scrollNudge 2.8s var(--ease-soft) infinite}
+@keyframes scrollNudge{0%,100%{transform:translateY(0);opacity:.7}50%{transform:translateY(4px);opacity:1}}
 
 /* ---------- reveal motion ---------- */
 .js [data-reveal]{opacity:0;transform:translateY(24px);transition:opacity .95s var(--ease-soft),transform 1.05s var(--ease)}
@@ -413,19 +407,15 @@ section:focus{outline:none}
   .brand-mark{font-size:1.32rem}
   .brand-name{display:none}
   .hero{height:100svh;min-height:600px}
-  .hero-fallback span:first-child{font-size:clamp(4.2rem,25vw,8rem);margin-right:.16em}
-  .hero-fallback span:last-child{font-size:clamp(3.5rem,22.6vw,7.4rem);margin-left:.08em}
-  .hero-meta{top:calc(var(--header-h) + 16px);font-size:clamp(8px,2.35vw,10px);letter-spacing:.13em;line-height:1.8}
-  .hero-meta--left p:first-child{margin-bottom:6px}
-  .hero-meta--right{top:auto;right:var(--pad);bottom:132px;text-align:right}
-  .hero-meta--right p:first-child{margin-bottom:0;font-size:clamp(1.02rem,4vw,1.2rem)}
-  .hero-meta .tiny{display:none}
-  .hero-mid-note{display:none}
-  .hero-tagline{left:var(--pad);right:var(--pad);bottom:68px;max-width:none;font-size:clamp(1.3rem,5.2vw,1.65rem)}
+  .hero-top{top:calc(var(--header-h) + 14px);gap:14px}
+  .hero-role{font-size:clamp(8px,2.3vw,10px);letter-spacing:.13em;line-height:1.8}
+  .hero-role .hero-role-id{margin-bottom:5px}
+  .hero-note{font-size:clamp(1rem,3.9vw,1.22rem);max-width:48vw}
+  .hero-type{top:46%;flex-direction:column;align-items:center;gap:.015em;line-height:.84;letter-spacing:-.01em;font-size:clamp(3.2rem,20vw,8rem)}
+  .hero-bottom{gap:16px}
+  .hero-tagline{font-size:clamp(1.25rem,5.2vw,1.65rem)}
   .hero-tagline::before{display:none}
-  .scroll-cue{left:var(--pad);bottom:26px;gap:12px;font-size:9px}
-  .scroll-line{width:42px}
-  .hero-hint{display:none}
+  .hero .scroll-cue{gap:9px;font-size:9px}
   .cursor-aura{display:none}
   .section-tag .tag-right{display:none}
   .intro{height:auto}
@@ -502,8 +492,7 @@ section:focus{outline:none}
 }
 @media (max-width:380px){
   .brand-name{display:none}
-  .hero-meta--left{max-width:74%}
-  .hero-meta--right{display:none}
+  .hero-note{display:none}
   .deck-name{font-size:1.28rem}
   .case-head-meta{flex-direction:column}
 }
@@ -512,6 +501,7 @@ section:focus{outline:none}
   *,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important;scroll-behavior:auto !important}
   .js [data-reveal]{opacity:1;transform:none}
   .js .line > span{transform:none}
+  .js .hero-word .ch{opacity:1;transform:none}
   .cursor-aura{display:none}
 }
 
@@ -532,7 +522,7 @@ section:focus{outline:none}
       <div class="scene-indicator" aria-live="polite">
         <span class="scene-no" id="scene-no">01</span>
         <span class="scene-rule" aria-hidden="true"></span>
-        <span class="scene-name" id="scene-name">THE PRISM</span>
+        <span class="scene-name" id="scene-name">ANSH KAMKAR</span>
       </div>
       <nav class="site-nav" aria-label="Primary">
         <a href="#work" data-nav="work">Work</a>
@@ -545,7 +535,7 @@ section:focus{outline:none}
     <aside class="progress-rail" aria-hidden="true">
       <div class="rail-track"><i id="rail-fill"></i></div>
       <ol class="rail-list">
-        <li data-rail="0" data-no="01" class="is-active"><span>PRISM</span><i></i></li>
+        <li data-rail="0" data-no="01" class="is-active"><span>IDENTITY</span><i></i></li>
         <li data-rail="1" data-no="02"><span>PREMISE</span><i></i></li>
         <li data-rail="2" data-no="03"><span>WORK</span><i></i></li>
         <li data-rail="3" data-no="04"><span>PROFILE</span><i></i></li>
@@ -573,29 +563,28 @@ section:focus{outline:none}
         <div class="loader-bar"><i id="loader-fill"></i></div>
       </div>
       <div class="loader-bottom">
-        <span>CLEAR GLASS / CURSOR LIGHT / THREE.JS r170</span>
+        <span>EDITORIAL TYPE / PURE BLACK / THREE.JS r170</span>
         <span class="loader-pct"><b id="loader-pct">00</b><small>%</small></span>
       </div>
     </div>
     <main id="main">
-      <section class="scene hero" id="hero" data-scene="hero" aria-label="Opening — The Prism">
-        <div class="hero-fallback" aria-hidden="true"><span>ANSH</span><span>KAMKAR</span></div>
-        <h1 class="sr-only">Ansh Kamkar — Creative Developer, AI &amp; ML Engineering Student, Technology Enthusiast</h1>
-        <div class="hero-meta hero-meta--left">
-          <p><span class="bracket">[</span> ANSH KAMKAR <span class="bracket">]</span></p>
-          <p class="dim">CREATIVE DEVELOPER /<br />TECHNOLOGY ENTHUSIAST</p>
+      <section class="scene hero" id="hero" data-scene="hero" aria-label="Opening — Ansh Kamkar">
+        <div class="hero-top">
+          <p class="hero-role"><span class="hero-role-id"><span class="bracket">[</span> ANSH KAMKAR <span class="bracket">]</span></span>AI &amp; ML STUDENT /<br />INDEPENDENT APP DEVELOPER</p>
+          <p class="hero-note">Independently built.<br />Constantly experimenting.</p>
         </div>
-        <div class="hero-meta hero-meta--right">
-          <p>Independently built.<br />Constantly experimenting.</p>
-          <p class="tiny">OPENING STUDY — Nº 01 / 05</p>
+        <div class="hero-type" id="hero-type" aria-hidden="true">
+          <span class="hero-word hero-word--ansh"><span class="ch" style="--i:0">A</span><span class="ch" style="--i:1">N</span><span class="ch" style="--i:2">S</span><span class="ch" style="--i:3">H</span></span>
+          <span class="hero-word hero-word--kamkar"><span class="ch" style="--i:4">K</span><span class="ch" style="--i:5">A</span><span class="ch" style="--i:6">M</span><span class="ch" style="--i:7">K</span><span class="ch" style="--i:8">A</span><span class="ch" style="--i:9">R</span></span>
         </div>
-        <p class="hero-tagline">creating beyond<br />the expected.</p>
-        <p class="hero-mid-note" aria-hidden="true">OBJ. 001 — CLEAR OPTICAL PRISM / IOR 1.54 / DISPERSION ON</p>
-        <a class="scroll-cue" href="#intro" aria-label="Scroll to the introduction">
-          <span>SCROLL TO EXPLORE</span>
-          <span class="scroll-line" aria-hidden="true"><i></i></span>
-        </a>
-        <p class="hero-hint" aria-hidden="true"><span class="hint-mouse">MOVE CURSOR — LIGHT SOURCE</span><span class="hint-touch">MOVE FINGER — LIGHT SOURCE</span></p>
+        <h1 class="sr-only">Ansh Kamkar — AI &amp; ML Student, Independent App Developer</h1>
+        <div class="hero-bottom">
+          <p class="hero-tagline">creating beyond<br />the expected.</p>
+          <a class="scroll-cue" href="#intro" aria-label="Scroll to the introduction">
+            <span>SCROLL DOWN</span>
+            <span class="scroll-arrow" aria-hidden="true">↓</span>
+          </a>
+        </div>
       </section>
       <section class="scene intro" id="intro" data-scene="intro" aria-labelledby="intro-heading" tabindex="-1">
         <div class="intro-ghost" aria-hidden="true">02</div>
@@ -762,7 +751,7 @@ motionQuery.addEventListener?.('change', (e) => { reducedMotion = e.matches; });
 
 /* ---------- 02 / editable data ---------- */
 const SCENES = [
-  { id: 'hero', no: '01', name: 'THE PRISM', nav: null },
+  { id: 'hero', no: '01', name: 'ANSH KAMKAR', nav: null },
   { id: 'intro', no: '02', name: 'INTRODUCTION', nav: null },
   { id: 'work', no: '03', name: 'SELECTED WORK', nav: 'work' },
   { id: 'about', no: '04', name: 'BEYOND THE SCREEN', nav: 'about' },
@@ -808,9 +797,9 @@ const DEFAULT_PROCESS = [
 const els = {
   loader: $('#loader'), loaderFill: $('#loader-fill'), loaderPct: $('#loader-pct'),
   sceneNo: $('#scene-no'), sceneName: $('#scene-name'),
-  railFill: $('#rail-fill'), railItems: $$('.rail-list li'), navLinks: $$('.site-nav a'),
+  railFill: $('#rail-fill'), railItems: $$('.rail-list li'), rail: $('.progress-rail'), navLinks: $$('.site-nav a'),
   menuToggle: $('#menu-toggle'), menu: $('#mobile-menu'),
-  cursorAura: $('#cursor-aura'),
+  cursorAura: $('#cursor-aura'), heroType: $('#hero-type'),
   deckStage: $('#deck-stage'), deckCount: $('#deck-count'), deckCat: $('#deck-cat'),
   deckName: $('#deck-name'), deckTagline: $('#deck-tagline'),
   deckPrev: $('#deck-prev'), deckNext: $('#deck-next'), deckOpen: $('#deck-open'), deckTabs: $('#deck-tabs'),
@@ -828,6 +817,31 @@ const state = {
 };
 let threeApp = null;
 let caseIndex = 0;
+
+// Fit the editorial serif name to the viewport: one line on tablet and desktop,
+// two centred lines on small screens. Pure measurement, no clipping.
+function fitHeroName() {
+  const el = els.heroType;
+  if (!el) return;
+  const words = $$('.hero-word', el);
+  if (!words.length) return;
+  const vw = window.innerWidth;
+  const mobile = vw < 760;
+  el.style.fontSize = '100px';
+  let size;
+  if (mobile) {
+    const pad = 20;
+    const avail = vw - pad * 2;
+    const maxW = Math.max.apply(null, words.map((w) => w.getBoundingClientRect().width));
+    size = clamp((avail / maxW) * 100, 42, 230);
+  } else {
+    const pad = Math.max(16, vw * 0.018);
+    const avail = vw - pad * 2;
+    const total = words.reduce((sum, w) => sum + w.getBoundingClientRect().width, 0) + 0.16 * 100;
+    size = clamp((avail / total) * 100, 48, 360);
+  }
+  el.style.fontSize = size.toFixed(2) + 'px';
+}
 let lastTrigger = null;
 let loaderProgress = 0;
 let loaderDone = false;
@@ -1209,6 +1223,7 @@ function updateChrome(sceneIndex) {
     const s = SCENES[sceneIndex];
     els.sceneNo.textContent = s.no;
     els.sceneName.textContent = s.name;
+    if (els.rail) els.rail.classList.toggle('is-hero', sceneIndex === 0);
     els.railItems.forEach((li, i) => li.classList.toggle('is-active', i === sceneIndex));
     els.navLinks.forEach((a) => {
       const on = a.dataset.nav === s.nav;
@@ -1250,7 +1265,7 @@ function loop(now) {
     els.loaderFill.style.transform = `scaleX(${(loaderProgress / 100).toFixed(3)})`;
     els.loaderPct.textContent = pad2(Math.round(loaderProgress));
   }
-  if (threeApp) threeApp.update(now, dt);
+      if (threeApp) threeApp.update(now, dt);
   requestAnimationFrame(loop);
 }
 
@@ -1265,8 +1280,11 @@ initMenu();
 initPointer();
 initReveal();
 measureScenes();
+fitHeroName();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitHeroName).catch(() => {});
 window.addEventListener('resize', measureScenes, { passive: true });
-window.addEventListener('load', measureScenes);
+window.addEventListener('resize', fitHeroName, { passive: true });
+window.addEventListener('load', () => { measureScenes(); fitHeroName(); });
 if ('ResizeObserver' in window) {
   const mainEl = document.getElementById('main');
   if (mainEl) new ResizeObserver(measureScenes).observe(mainEl);
@@ -1277,11 +1295,10 @@ requestAnimationFrame(loop);
   try {
     const app = await initThree();
     threeApp = app;
-    if (app && app.textOk) htmlEl.classList.add('gl-ready');
-    else htmlEl.classList.add('text-fallback');
+    htmlEl.classList.add('gl-ready');
   } catch (err) {
     console.warn('WebGL scene unavailable — showing the typographic fallback.', err);
-    htmlEl.classList.add('no-webgl');
+    htmlEl.classList.add('no-webgl', 'gl-ready');
   } finally {
     finishLoader();
   }
@@ -1310,9 +1327,9 @@ function makeStudioEnvironment(renderer) {
   panel(0xffffff, 8, 0.16, 11, -3.6, 0.5, 8.5);
   panel(0xffffff, 5.5, 1.15, 6.5, 5.5, 3.4, 7.5);
   panel(0xffffff, 3.6, 0.12, 9, 2.2, -1.2, 8.8);
-  panel(0xff6a1a, 16, 0.55, 8, -5.5, -2.5, 5.5);
-  panel(0x6a4dff, 16, 0.48, 8, 7.2, -1.6, 4.8);
-  panel(0x2f6bff, 14, 0.36, 8, 0.5, 5.5, -7.5);
+  panel(0xff6a1a, 9, 0.55, 8, -5.5, -2.5, 5.5);
+  panel(0x6a4dff, 11, 0.48, 8, 7.2, -1.6, 4.8);
+  panel(0x2f6bff, 11, 0.36, 8, 0.5, 5.5, -7.5);
   panel(0xffffff, 3, 10, 0.18, 0, -5.5, 4.5);
   const pmrem = new THREE.PMREMGenerator(renderer);
   const rt = pmrem.fromScene(envScene, 0.018, 0.1, 100);
@@ -1419,29 +1436,59 @@ function chamferPolyhedron(vertices, faces, t) {
   return geo;
 }
 
-// The hero object: an original double-terminated hexagonal crystal prism.
-// Two six-sided rings are twisted against each other, so every shoulder is a planar cut.
-// Around 4.2 units tall; every ridge is chamfered by chamferPolyhedron().
-function buildPrismGeometry() {
-  const sides = 6;
-  const top = [], bottom = [];
-  for (let i = 0; i < sides; i++) {
-    const a = 0.16 + (i * Math.PI * 2) / sides;
-    top.push([Math.cos(a) * 0.82, 1.02 + 0.05 * Math.cos(a * 2 + 0.4), Math.sin(a) * 0.6]);
-    const b = -0.14 + (i * Math.PI * 2) / sides + 0.06;
-    bottom.push([Math.cos(b) * 0.98, -1.10 + 0.045 * Math.sin(b * 2 + 0.3), Math.sin(b) * 0.72]);
-  }
-  const vertices = [[0.18, 2.03, -0.05], ...top, ...bottom, [-0.12, -2.04, 0.07]];
-  const T = 0, U = 1, L = 1 + sides, B = 1 + sides * 2;
-  const faces = [];
-  for (let i = 0; i < sides; i++) {
-    const n = (i + 1) % sides;
-    faces.push([T, U + i, U + n]);
-    faces.push([U + i, U + n, L + n]);
-    faces.push([U + i, L + n, L + i]);
-    faces.push([B, L + i, L + n]);
-  }
-  return chamferPolyhedron(vertices, faces, 0.115);
+// The hero object: a floating clear-glass playing card with a thin chrome rim.
+// Width 1.9, height 2.7 units. The glass slab has real thickness and a rounded bevel;
+// a polished chrome frame and an inner hairline frame carry the studio highlights.
+const HERO_H = 2.7;
+const HERO_RATIO = 1.9 / 2.7;
+function buildHeroCard() {
+  const group = new THREE.Group();
+  const w = 1.9, h = HERO_H, r = 0.18, d = 0.07, bevel = 0.032;
+  const curve = isCoarse ? 10 : 24;
+  const glassShape = makeRoundedRectShape(w, h, r);
+  const glassGeo = new THREE.ExtrudeGeometry(glassShape, {
+    depth: d, steps: 1, curveSegments: curve,
+    bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: isCoarse ? 3 : 5,
+  });
+  glassGeo.translate(0, 0, -d / 2);
+  glassGeo.computeVertexNormals();
+  const bodyMat = makeGlassMaterial(1.05, 3.6);
+  bodyMat.ior = 1.52;
+  bodyMat.roughness = 0.018;
+  bodyMat.envMapIntensity = 1.8;
+  const body = new THREE.Mesh(glassGeo, bodyMat);
+  body.renderOrder = 1;
+  group.add(body);
+
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 0.1, envMapIntensity: 1.7 });
+  const rimOuter = makeRoundedRectShape(w - 0.035, h - 0.035, r - 0.012);
+  const rimInnerHole = makeRoundedRectShape(w - 0.14, h - 0.14, r - 0.05);
+  rimOuter.holes.push(new THREE.Path(rimInnerHole.getPoints(curve)));
+  const rimGeo = new THREE.ExtrudeGeometry(rimOuter, {
+    depth: 0.052, steps: 1, curveSegments: curve,
+    bevelEnabled: true, bevelThickness: 0.014, bevelSize: 0.011, bevelSegments: isCoarse ? 2 : 3,
+  });
+  rimGeo.translate(0, 0, -0.026);
+  rimGeo.computeVertexNormals();
+  const rim = new THREE.Mesh(rimGeo, rimMat);
+  rim.renderOrder = 2;
+  group.add(rim);
+
+  const hairMat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 0.12, envMapIntensity: 1.55 });
+  const hairOuter = makeRoundedRectShape(w - 0.32, h - 0.32, r - 0.09);
+  const hairHole = makeRoundedRectShape(w - 0.352, h - 0.352, r - 0.105);
+  hairOuter.holes.push(new THREE.Path(hairHole.getPoints(curve)));
+  const hairGeo = new THREE.ExtrudeGeometry(hairOuter, {
+    depth: 0.014, steps: 1, curveSegments: curve,
+    bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.003, bevelSegments: 2,
+  });
+  hairGeo.translate(0, 0, -0.007);
+  hairGeo.computeVertexNormals();
+  const hair = new THREE.Mesh(hairGeo, hairMat);
+  hair.renderOrder = 2;
+  group.add(hair);
+
+  return group;
 }
 
 function makeRoundedRectShape(w, h, r) {
@@ -1465,53 +1512,6 @@ function makeLatheGeometry(profile, segments, flat) {
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
   return geo;
-}
-
-/* ---------- display font → real extruded 3D text ---------- */
-async function loadDisplayFont() {
-  const url = 'https://fonts.gstatic.com/s/intertight/v9/NGSnv5HMAFg6IuGlBNMjxJEL2VmU3NS7Z2mjpgiqXA.ttf';
-  const res = await fetch(url, { mode: 'cors' });
-  if (!res.ok) throw new Error('Display font request failed: ' + res.status);
-  const buffer = await res.arrayBuffer();
-  const mod = await import(/* @vite-ignore */ 'opentype');
-  const opentype = mod.default || mod;
-  return { type: 'opentype', font: opentype.parse(buffer), source: 'Inter Tight 900' };
-}
-
-async function loadFallbackFont() {
-  const { FontLoader } = await import(/* @vite-ignore */ 'three/addons/loaders/FontLoader.js');
-  const font = await new FontLoader().loadAsync('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/fonts/helvetiker_bold.typeface.json');
-  return { type: 'typeface', font, source: 'Helvetiker Bold fallback' };
-}
-
-function shapesForText(fontData, text) {
-  if (fontData.type === 'typeface') return fontData.font.generateShapes(text, 1, { curveSegments: isCoarse ? 5 : 9 });
-  const path = fontData.font.getPath(text, 0, 0, 1, { kerning: true, letterSpacing: -0.018 });
-  const sp = new THREE.ShapePath();
-  for (const c of path.commands) {
-    if (c.type === 'M') sp.moveTo(c.x, -c.y);
-    else if (c.type === 'L') sp.lineTo(c.x, -c.y);
-    else if (c.type === 'C') sp.bezierCurveTo(c.x1, -c.y1, c.x2, -c.y2, c.x, -c.y);
-    else if (c.type === 'Q') sp.quadraticCurveTo(c.x1, -c.y1, c.x, -c.y);
-  }
-  return sp.toShapes();
-}
-
-function makeTextGeometry(fontData, text) {
-  const shapes = shapesForText(fontData, text);
-  if (!shapes || !shapes.length) throw new Error('No text shapes for ' + text);
-  const geo = new THREE.ExtrudeGeometry(shapes, {
-    depth: 0.12, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.008,
-    bevelSegments: isCoarse ? 1 : 2, curveSegments: isCoarse ? 6 : 10,
-  });
-  geo.computeBoundingBox();
-  const bb = geo.boundingBox;
-  const cx = (bb.min.x + bb.max.x) / 2, cy = (bb.min.y + bb.max.y) / 2;
-  geo.translate(-cx, -cy, -0.06);
-  const unitW = bb.max.x - bb.min.x;
-  const unitH = bb.max.y - bb.min.y;
-  geo.computeBoundingSphere();
-  return { geo, unitW, unitH };
 }
 
 function makeGhostTexture(no) {
@@ -1879,9 +1879,9 @@ async function initThree() {
 
   const keyLight = new THREE.DirectionalLight(0xffffff, 2.0);
   keyLight.position.set(4, 6, 8);
-  const warmLight = new THREE.DirectionalLight(0xff6a2a, 1.4);
+  const warmLight = new THREE.DirectionalLight(0xff6a2a, 0.75);
   warmLight.position.set(-6, -2, 3);
-  const violetLight = new THREE.DirectionalLight(0x6f5bff, 1.3);
+  const violetLight = new THREE.DirectionalLight(0x6f5bff, 0.9);
   violetLight.position.set(5, -4, 2);
   const blueLight = new THREE.DirectionalLight(0x4d8aff, 1.0);
   blueLight.position.set(-3, 6, -4);
@@ -1894,73 +1894,14 @@ async function initThree() {
   scene.add(keyLight, warmLight, violetLight, blueLight, cursorLight, cursorWarm, cursorCool);
 
   const chrome = makeChromeMaterial();
-  const chromeThin = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 0.05, envMapIntensity: 1.7 });
-  const heroGlass = makeGlassMaterial(1.46, 4.0);
 
-  /* ---------- hero prism + orbital chrome ring ---------- */
+  /* ---------- hero glass card ---------- */
   const prism = new THREE.Group();
-  const prismMesh = new THREE.Mesh(buildPrismGeometry(), heroGlass);
-  prismMesh.renderOrder = 1;
-  prism.add(prismMesh);
-  const orbitTilt = new THREE.Group();
-  orbitTilt.rotation.set(1.04, 0.28, -0.32);
-  const orbitSpin = new THREE.Group();
-  orbitSpin.add(new THREE.Mesh(new THREE.TorusGeometry(2.08, 0.007, 6, isCoarse ? 96 : 190), chromeThin));
-  const beadGeo = new THREE.SphereGeometry(0.042, 16, 12);
-  [0.5, 2.55, 4.65].forEach((a) => {
-    const bead = new THREE.Mesh(beadGeo, chrome);
-    bead.position.set(Math.cos(a) * 2.08, Math.sin(a) * 2.08, 0);
-    orbitSpin.add(bead);
-  });
-  orbitTilt.add(orbitSpin);
-  prism.add(orbitTilt);
-  prism.position.set(0, 0, 0.66);
-  prism.rotation.set(0.04, 0.34, 0.09);
-  prism.scale.setScalar(0.8);
+  prism.add(buildHeroCard());
+  prism.position.set(0, 0, 0.62);
+  prism.rotation.set(0.05, -0.36, -0.18);
+  prism.scale.setScalar(0.6);
   scene.add(prism);
-
-  /* ---------- giant extruded name (Inter Tight 900) ---------- */
-  const TEXT_Z = -1.35;
-  const textGroup = new THREE.Group();
-  textGroup.position.set(0, 0, TEXT_Z);
-  scene.add(textGroup);
-  let lineA = null, lineB = null, textOk = false, fontSource = '';
-  const textMat = new THREE.MeshStandardMaterial({ color: 0xe9e9ef, roughness: 0.4, metalness: 0.05, envMapIntensity: 0.82, emissive: 0x090909 });
-  try {
-    const fontData = await loadDisplayFont().catch(() => loadFallbackFont());
-    fontSource = fontData.source;
-    const a = makeTextGeometry(fontData, 'ANSH');
-    const b = makeTextGeometry(fontData, 'KAMKAR');
-    lineA = new THREE.Mesh(a.geo, textMat);
-    lineA.userData = { unitW: a.unitW, unitH: a.unitH };
-    lineB = new THREE.Mesh(b.geo, textMat);
-    lineB.userData = { unitW: b.unitW, unitH: b.unitH };
-    textGroup.add(lineA, lineB);
-    textOk = true;
-  } catch (err) {
-    console.warn('3D type unavailable — the typographic hero fallback remains visible.', err);
-  }
-
-  function fitHeroText() {
-    if (!textOk) return;
-    const viewH0 = 2 * Math.tan((FOV * Math.PI) / 360) * CAM_Z;
-    const viewW0 = viewH0 * camera.aspect;
-    const widthAtText = viewW0 * (CAM_Z - TEXT_Z) / CAM_Z;
-    const mobile = window.innerWidth < 760;
-    const wA = widthAtText * (mobile ? 0.6 : 0.56);
-    const wB = widthAtText * (mobile ? 0.92 : 0.76);
-    const sA = wA / lineA.userData.unitW;
-    const sB = wB / lineB.userData.unitW;
-    lineA.scale.setScalar(sA);
-    lineB.scale.setScalar(sB);
-    const hA = lineA.userData.unitH * sA;
-    const hB = lineB.userData.unitH * sB;
-    const gap = widthAtText * (mobile ? 0.045 : 0.028);
-    const total = hA + gap + hB;
-    lineA.position.set(mobile ? 0 : -widthAtText * 0.022, total / 2 - hA / 2 - widthAtText * 0.004, 0);
-    lineB.position.set(mobile ? 0 : widthAtText * 0.012, -total / 2 + hB / 2 + widthAtText * 0.004, 0);
-  }
-  fitHeroText();
 
   /* ---------- selected work: a deck of five clear glass cards ---------- */
   const deckStageEl = document.getElementById('deck-stage');
@@ -2032,7 +1973,6 @@ async function initThree() {
   };
   const aboutGhost = makePortraitGhost();
   const contactGhost = makePortraitGhost();
-
   /* ---------- anchors, poses and the per-frame update ---------- */
   const portraitEl = document.getElementById('portrait-slot');
   const contactAnchorEl = document.getElementById('contact-prism-anchor');
@@ -2258,21 +2198,18 @@ async function initThree() {
     const wpp = viewH0 / vh;
     const viewW0 = viewH0 * camera.aspect;
 
-    /* hero pose — centre stage, cursor is the light */
-    const heroPx = Math.min(vh * (mobile ? 0.5 : 0.585), vw * (mobile ? 1.06 : 0.62));
-    heroPos.copy(screenToWorld(vw * 0.5 + ptr.x * 18, vh * (mobile ? 0.47 : 0.465) - ptr.y * 12, 0.66));
-    const heroScale = (heroPx * wpp) / 4.2;
-    const heroRotY = 0.34 + ptr.x * 0.46 + Math.sin(t * 0.33) * 0.09;
-    const heroRotX = 0.04 - ptr.y * 0.24 + Math.sin(t * 0.26) * 0.03;
-    const heroRotZ = 0.09 + ptr.x * 0.05;
+    /* hero pose — the opening is typography only; no 3D object in the hero */
+    heroPos.set(0, 0, 0);
+    const heroScale = 0.0006;
+    const heroRotY = 0, heroRotX = 0, heroRotZ = 0;
 
-    /* intro pose — the prism retreats to the upper right, still catching light */
-    const introPx = mobile ? Math.min(vh * 0.2, vw * 0.36) : Math.min(vh * 0.36, vw * 0.195);
-    introPos.copy(screenToWorld(vw * (mobile ? 0.86 : 0.82) + ptr.x * 8, vh * (mobile ? 0.235 : 0.3) - ptr.y * 6, 0.36));
-    const introScale = (introPx * wpp) / 4.2;
-    const introRotY = 0.72 + ptr.x * 0.2 + Math.sin(t * 0.25) * 0.08;
-    const introRotX = 0.12 - ptr.y * 0.12;
-    const introRotZ = 0.06;
+    /* intro pose — the card retreats to the upper right, still catching light */
+    const introPx = mobile ? Math.min(vh * 0.22, vw * 0.4) : Math.min(vh * 0.38, vw * 0.185);
+    introPos.copy(screenToWorld(vw * (mobile ? 0.86 : 0.83) + ptr.x * 8, vh * (mobile ? 0.235 : 0.3) - ptr.y * 6, 0.36));
+    const introScale = (introPx * wpp) / HERO_H;
+    const introRotY = -0.5 + ptr.x * 0.2 + Math.sin(t * 0.25) * 0.08;
+    const introRotX = 0.08 - ptr.y * 0.12;
+    const introRotZ = -0.14;
 
     /* work pose — the hero prism steps out; the project studies take over */
     workPos.copy(screenToWorld(vw * 0.3, vh * 0.55, 0.2));
@@ -2284,14 +2221,14 @@ async function initThree() {
     if (portraitEl) {
       const r = portraitEl.getBoundingClientRect();
       if (r.width > 0 && r.height > 0) {
-        const hp = Math.min(r.height * 0.84, r.width * 1.1);
+        const hp = Math.min(r.height * 0.82, (r.width * 0.92) / HERO_RATIO);
         aboutPos.copy(screenToWorld(r.left + r.width * 0.5, r.top + r.height * 0.5, 0.24));
-        aboutScale = (hp * wpp) / 4.2;
+        aboutScale = (hp * wpp) / HERO_H;
       }
     }
-    const aboutRotY = 0.45 + ptr.x * 0.38 + Math.sin(t * 0.22) * 0.18;
+    const aboutRotY = -0.32 + ptr.x * 0.32 + Math.sin(t * 0.22) * 0.16;
     const aboutRotX = 0.05 - ptr.y * 0.16;
-    const aboutRotZ = 0.06;
+    const aboutRotZ = -0.12;
 
     /* contact pose — returns on the right, only where there is room for it */
     contactPos.set(0, 0, 0.22);
@@ -2299,14 +2236,14 @@ async function initThree() {
     if (contactAnchorEl) {
       const r = contactAnchorEl.getBoundingClientRect();
       if (r.width > 0 && r.height > 0) {
-        const hp = Math.min(r.height * 0.86, r.width * 1.28);
+        const hp = Math.min(r.height * 0.84, (r.width * 0.9) / HERO_RATIO);
         contactPos.copy(screenToWorld(r.left + r.width * 0.5, r.top + r.height * 0.5, 0.22));
-        contactScale = (hp * wpp) / 4.2;
+        contactScale = (hp * wpp) / HERO_H;
       }
     }
-    const contactRotY = 0.42 + ptr.x * 0.34 + Math.sin(t * 0.2) * 0.16;
+    const contactRotY = -0.34 + ptr.x * 0.3 + Math.sin(t * 0.2) * 0.14;
     const contactRotX = 0.06 - ptr.y * 0.18;
-    const contactRotZ = 0.07;
+    const contactRotZ = -0.13;
 
     /* monogram backplates follow the portrait slot and the contact anchor */
     const ghostWpp = (2 * Math.tan((FOV * Math.PI) / 360) * (CAM_Z - GHOST_Z)) / vh;
@@ -2349,20 +2286,6 @@ async function initThree() {
       prism.rotation.z = damp(prism.rotation.z, targetRZ, 4.6, dt);
     }
 
-    orbitTilt.visible = (w[0] + w[1] + w[4]) > 0.02;
-    orbitSpin.rotation.z = t * 0.24;
-
-    /* the name leaves in the opposite direction to the prism */
-    if (textOk) {
-      const out = state.heroExit;
-      const showText = out < 0.985 && w[0] > 0.0005;
-      textGroup.visible = showText;
-      if (showText) {
-        textGroup.position.set(-out * viewW0 * 1.25 - ptr.x * 0.24, out * viewH0 * 0.4 - ptr.y * 0.1, TEXT_Z);
-        textGroup.rotation.set(ptr.y * 0.02, -ptr.x * 0.055 + out * 0.5, out * 0.055);
-      }
-    }
-
     /* work scene — the glass card deck */
     updateDeck(now, dt, w, wpp, t, ptr, mobile);
 
@@ -2371,8 +2294,11 @@ async function initThree() {
     cursorLight.position.set(lx, ly, 3.1 - deckHoverLight * 0.5);
     cursorWarm.position.set(lx + 0.6, ly - 0.25, 2.7);
     cursorCool.position.set(lx - 0.6, ly + 0.25, 2.7);
-    const targetCursor = 58 + deckHoverLight * 30;
+    const targetCursor = (state.pointer.active ? 56 : 15) + deckHoverLight * 30;
     cursorLight.intensity = initialised ? damp(cursorLight.intensity, targetCursor, 7, dt) : targetCursor;
+    const targetWarm = state.pointer.active ? 9 : 4;
+    cursorWarm.intensity = initialised ? damp(cursorWarm.intensity, targetWarm, 7, dt) : targetWarm;
+    cursorCool.intensity = cursorWarm.intensity;
 
     initialised = true;
     renderer.render(scene, camera);
@@ -2384,11 +2310,10 @@ async function initThree() {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    fitHeroText();
   }
   window.addEventListener('resize', onResize, { passive: true });
 
-  return { update, textOk, fontSource, renderer, scene, camera, openCard, closeCard };
+  return { update, renderer, scene, camera, openCard, closeCard };
 }
     </script>
   </body>
