@@ -134,17 +134,10 @@ section:focus{outline:none}
 .scroll-arrow{display:inline-block;font-size:1.15em;line-height:1;animation:scrollNudge 2.8s var(--ease-soft) infinite}
 @keyframes scrollNudge{0%,100%{transform:translateY(0);opacity:.7}50%{transform:translateY(4px);opacity:1}}
 
-/* liquid lens — exclusive to the hero name; driven by pointermove + the main loop */
-.hero-lens{position:fixed;left:0;top:0;z-index:7;width:clamp(104px,10.5vw,164px);height:clamp(104px,10.5vw,164px);border-radius:50%;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .26s ease;will-change:transform;background:radial-gradient(circle at 34% 27%,rgba(255,255,255,.13),rgba(255,255,255,.02) 34%,rgba(4,4,6,.9) 70%,rgba(4,4,6,.97));box-shadow:inset 0 0 0 1px rgba(245,244,240,.34),inset 0 14px 26px rgba(255,255,255,.1),inset 0 -18px 28px rgba(0,0,0,.55),0 16px 40px rgba(0,0,0,.55);-webkit-backdrop-filter:blur(1px) contrast(1.08);backdrop-filter:blur(1px) contrast(1.08)}
-.hero-lens.is-on{opacity:1}
-.hero-lens-copy{position:absolute;display:flex;justify-content:center;align-items:baseline;gap:.16em;font-family:var(--font-editorial);font-weight:500;font-size:clamp(3.3rem,12.7vw,22rem);text-transform:uppercase;line-height:.82;letter-spacing:-.018em;color:var(--warm);white-space:nowrap;pointer-events:none;filter:url(#hero-liquid);text-shadow:1.3px 0 0 rgba(255,122,46,.32),-1.3px 0 0 rgba(79,140,255,.38);will-change:transform}
-.hero-lens-copy .hero-word{display:inline-block}
-.hero-lens-copy .ch{display:inline-block}
-.js .hero-lens-copy .hero-word .ch{opacity:1;transform:none;transition:none}
-.hero-lens-invert{position:absolute;left:13%;top:11%;width:29%;height:29%;border-radius:50%;background:#f5f4f0;mix-blend-mode:difference;opacity:.86;pointer-events:none}
-.hero-lens-sheen{position:absolute;inset:0;border-radius:50%;pointer-events:none;background:radial-gradient(circle at 31% 25%,rgba(255,255,255,.38),rgba(255,255,255,.07) 18%,rgba(255,255,255,0) 38%),linear-gradient(135deg,rgba(255,255,255,.14),rgba(255,255,255,0) 33%,rgba(255,255,255,0) 66%,rgba(139,108,255,.12));mix-blend-mode:screen}
-.hero-svg-defs{position:absolute;width:0;height:0;overflow:hidden}
-@media (max-width:760px),(pointer:coarse){.hero-lens{display:none}}
+.case-shot-media video{width:100%;height:100%;object-fit:cover;display:block}
+/* liquid blob — a WebGL overlay that lives only over the hero name */
+.hero-fluid{position:absolute;left:0;top:0;z-index:3;display:block;pointer-events:none}
+@media (max-width:760px),(pointer:coarse){.hero-fluid{display:none}}
 
 /* ---------- reveal motion ---------- */
 .js [data-reveal]{opacity:0;transform:translateY(24px);transition:opacity .95s var(--ease-soft),transform 1.05s var(--ease)}
@@ -491,7 +484,7 @@ section:focus{outline:none}
   .js [data-reveal]{opacity:1;transform:none}
   .js .line > span{transform:none}
   .js .hero-word .ch{opacity:1;transform:none}
-  .hero-lens{display:none}
+  .hero-fluid{display:none}
 }
 
     </style>
@@ -499,8 +492,6 @@ section:focus{outline:none}
   <body>
     <div id="webgl" aria-hidden="true"><canvas id="gl"></canvas></div>
     <div class="grain" aria-hidden="true"></div>
-    <svg class="hero-svg-defs" aria-hidden="true" focusable="false"><defs><filter id="hero-liquid" x="-3%" y="-18%" width="106%" height="136%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.011 0.017" numOctaves="1" seed="7" result="liquid" /><feDisplacementMap in="SourceGraphic" in2="liquid" scale="9" xChannelSelector="R" yChannelSelector="G" /></filter></defs></svg>
-
     <a class="skip-link" href="#intro">Skip to content</a>
 
     <header class="site-header" id="site-header">
@@ -572,11 +563,7 @@ section:focus{outline:none}
             <span class="scroll-arrow" aria-hidden="true">↓</span>
           </a>
         </div>
-        <div class="hero-lens" id="hero-lens" aria-hidden="true">
-          <div class="hero-lens-copy" id="hero-lens-copy"></div>
-          <span class="hero-lens-invert"></span>
-          <span class="hero-lens-sheen"></span>
-        </div>
+        <canvas class="hero-fluid" id="hero-fluid" aria-hidden="true"></canvas>
       </section>
       <section class="scene intro" id="intro" data-scene="intro" aria-labelledby="intro-heading" tabindex="-1">
         <div class="intro-sticky">
@@ -665,6 +652,10 @@ section:focus{outline:none}
               <div class="skills" data-reveal>
                 <div class="block-head"><span>AREAS OF PRACTICE</span></div>
                 <div class="skill-grid" id="skill-grid"></div>
+              </div>
+              <div class="interests" id="about-extra" data-reveal hidden>
+                <div class="block-head"><span>EDUCATION &amp; EXPERIENCE</span></div>
+                <ul class="interest-list" id="extra-list"></ul>
               </div>
             </div>
           </div>
@@ -782,7 +773,7 @@ const els = {
   sceneNo: $('#scene-no'), sceneName: $('#scene-name'),
   railFill: $('#rail-fill'), railItems: $$('.rail-list li'), rail: $('.progress-rail'), navLinks: $$('.site-nav a'),
   menuToggle: $('#menu-toggle'), menu: $('#mobile-menu'),
-  heroType: $('#hero-type'), heroLens: $('#hero-lens'), heroLensCopy: $('#hero-lens-copy'),
+  heroType: $('#hero-type'), heroFluid: $('#hero-fluid'),
   deckStage: $('#deck-stage'), deckCount: $('#deck-count'), deckCat: $('#deck-cat'),
   deckName: $('#deck-name'), deckTagline: $('#deck-tagline'),
   deckPrev: $('#deck-prev'), deckNext: $('#deck-next'), deckOpen: $('#deck-open'), deckTabs: $('#deck-tabs'),
@@ -795,7 +786,7 @@ const state = {
   weights: [1, 0, 0, 0, 0], heroExit: 0, scrollProgress: 0,
   pointer: { x: 0, y: 0, tx: 0, ty: 0, active: false },
   deckHover: -1, deckPreview: -1,
-  heroLens: { on: false, x: 0, y: 0, tx: 0, ty: 0, fine: window.matchMedia('(pointer: fine)').matches },
+  heroFluid: { ready: false, on: false, fade: 0, drawn: false, frame: 0, settled: 0, layoutDirty: true, target: { x: 0, y: 0 }, nodes: [], fine: window.matchMedia('(pointer: fine)').matches },
   modalOpen: false, menuOpen: false, deckAnimating: false, casePhase: 'idle',
   sceneBounds: [], ready: false,
 };
@@ -825,58 +816,319 @@ function fitHeroName() {
     size = clamp((avail / total) * 100, 48, 360);
   }
   el.style.fontSize = size.toFixed(2) + 'px';
-  if (els.heroLensCopy) els.heroLensCopy.style.fontSize = size.toFixed(2) + 'px';
+  if (state.heroFluid) state.heroFluid.layoutDirty = true;
 }
 
-/* Liquid lens on the hero name only. A circular glass layer shows a magnified,
-   slightly displaced copy of the name under the pointer. Phones and reduced-motion
-   users keep the static type. */
-function initHeroLens() {
-  const typeEl = els.heroType, lens = els.heroLens, copy = els.heroLensCopy;
-  if (!typeEl || !lens || !copy) return;
-  copy.innerHTML = $$('.hero-word', typeEl).map((w) => w.outerHTML).join('');
-  const h = state.heroLens;
-  const off = () => {
-    if (!h.on) return;
-    h.on = false;
-    lens.classList.remove('is-on');
+/* Organic liquid blob on the hero name only. A short chain of spring-driven
+   metaballs forms one viscous shape that lags, stretches and settles under the
+   pointer. A WebGL pass draws the liquid and bends a raster copy of the name
+   only inside the blob; outside it the canvas is transparent, so the real HTML
+   text stays in place and stays accessible. */
+const HERO_FLUID_VS = `
+attribute vec2 aPos;
+uniform vec2 uRes;
+varying vec2 vPx;
+void main(){
+  vPx = vec2((aPos.x * 0.5 + 0.5) * uRes.x, (0.5 - aPos.y * 0.5) * uRes.y);
+  gl_Position = vec4(aPos, 0.0, 1.0);
+}`;
+
+const HERO_FLUID_FS = `
+precision highp float;
+varying vec2 vPx;
+uniform vec2 uRes;
+uniform vec4 uNodes[8];
+uniform float uTime;
+uniform float uAlpha;
+uniform float uBaseR;
+uniform sampler2D uText;
+
+void fieldAt(vec2 p, out float F, out vec2 G){
+  F = 0.0; G = vec2(0.0);
+  for (int i = 0; i < 8; i++) {
+    vec2 d = p - uNodes[i].xy;
+    float r2 = uNodes[i].z * uNodes[i].z;
+    float q = dot(d, d) + 36.0;
+    float f = r2 / q;
+    F += f;
+    G += (-2.0 * f / q) * d;
+  }
+}
+
+void main(){
+  float t = uTime;
+  vec2 p = vPx;
+  vec2 wp = p;
+  wp += vec2(sin(p.y * 0.034 + t * 1.55), cos(p.x * 0.030 - t * 1.30)) * 9.0;
+  wp += vec2(sin(p.y * 0.074 - t * 2.20 + 1.3), sin(p.x * 0.068 + t * 1.85 + 0.6)) * 4.2;
+
+  float F; vec2 G;
+  fieldAt(wp, F, G);
+  float glen = max(length(G), 1e-5);
+  float sd = (F - 1.0) / glen;
+  float inside = smoothstep(0.9, -0.9, sd);
+  if (inside < 0.002 || uAlpha < 0.002) discard;
+
+  vec2 od = -G / glen;
+  float bulge = smoothstep(-70.0, -1.0, sd);
+  float edge = smoothstep(-52.0, -0.5, sd);
+
+  // refraction of the name under the liquid
+  vec2 rip = vec2(sin(p.y * 0.085 + t * 2.4), cos(p.x * 0.078 - t * 2.1)) * (1.2 + 3.4 * edge);
+  float bend = uBaseR * (0.22 + 0.42 * edge);
+  vec2 dir = -od;
+  float cC = texture2D(uText, (p + dir * bend + rip) / uRes).a;
+  float cR = texture2D(uText, (p + dir * (bend * 1.085) + rip) / uRes).a;
+  float cB = texture2D(uText, (p + dir * (bend * 0.915) + rip) / uRes).a;
+  float fr = clamp(cR - cC, -1.0, 1.0);
+  float fb = clamp(cB - cC, -1.0, 1.0);
+  float cover = clamp(cC + 0.45 * abs(fr) + 0.45 * abs(fb), 0.0, 1.0);
+
+  // dome normal and light for the optical surface
+  vec3 N = normalize(vec3(od * (0.18 + 0.82 * bulge), 1.0));
+  vec3 L = normalize(vec3(-0.50, -0.76, 0.60));
+  vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
+  float spec = pow(max(dot(N, H), 0.0), 64.0);
+  float specSoft = pow(max(dot(N, H), 0.0), 12.0);
+  float sideL = dot(od, normalize(vec2(-0.52, -0.86)));
+
+  // dark optical glass body with silver, violet and blue accents
+  vec3 base = vec3(0.026, 0.028, 0.038);
+  float rimL = pow(max(sideL, 0.0), 3.0) * bulge;
+  float rimR = pow(max(-sideL, 0.0), 2.6) * bulge;
+  base += vec3(0.80, 0.83, 0.92) * rimL * 0.52;
+  base += vec3(0.45, 0.36, 0.98) * rimR * 0.20;
+  base += vec3(0.24, 0.40, 0.92) * (0.05 + 0.10 * edge) * (0.5 + 0.5 * sin(t * 0.9 + p.x * 0.01));
+  base += vec3(0.55, 0.62, 0.78) * specSoft * 0.16;
+
+  // bright crest on the light-facing rim: letters briefly flip to black there
+  float band = smoothstep(-58.0, -30.0, sd) * (1.0 - smoothstep(-14.0, -4.0, sd));
+  float invMask = band * smoothstep(0.25, 0.80, sideL);
+  base += vec3(0.86, 0.89, 0.97) * invMask * 0.62;
+
+  // refracted name: warm white with thin chromatic edges
+  vec3 ink = vec3(1.0, 0.975, 0.94);
+  ink *= 1.0 + vec3(fr * 0.90 - fb * 0.25, 0.0, fb * 1.40);
+  ink = max(ink, vec3(0.0)) * (0.94 + 0.10 * specSoft);
+  ink = mix(ink, vec3(0.012, 0.012, 0.016), invMask * 0.94);
+
+  vec3 col = mix(base, ink, cover);
+  col += vec3(0.96, 0.97, 1.0) * spec * 0.85;
+
+  float a = inside * mix(0.975, 1.0, cover) * uAlpha;
+  if (a < 0.003) discard;
+  gl_FragColor = vec4(col * a, a);
+}`;
+
+const HERO_TAIL = [1, 0.82, 0.68, 0.57, 0.47, 0.38, 0.29, 0.21];
+const HERO_TAIL_SQ = HERO_TAIL.reduce((sum, m) => sum + m * m, 0);
+
+function heroSpring(n, tx, ty, k, c, dt) {
+  n.vx += ((tx - n.x) * k - n.vx * c) * dt;
+  n.vy += ((ty - n.y) * k - n.vy * c) * dt;
+  const sp = Math.hypot(n.vx, n.vy), max = 5200;
+  if (sp > max) { n.vx *= max / sp; n.vy *= max / sp; }
+  n.x += n.vx * dt;
+  n.y += n.vy * dt;
+}
+
+function initHeroFluid() {
+  const canvas = els.heroFluid, typeEl = els.heroType;
+  if (!canvas || !typeEl) return;
+  const h = state.heroFluid;
+  const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+  if (!gl) { canvas.style.display = 'none'; return; }
+  const compile = (type, src) => {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || 'shader');
+    return s;
   };
+  let prog;
+  try {
+    prog = gl.createProgram();
+    gl.attachShader(prog, compile(gl.VERTEX_SHADER, HERO_FLUID_VS));
+    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, HERO_FLUID_FS));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) || 'link');
+  } catch (err) {
+    console.warn('Hero liquid unavailable — showing static type.', err);
+    canvas.style.display = 'none'; return;
+  }
+  gl.useProgram(prog);
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, 'aPos');
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+
+  h.gl = gl; h.canvas = canvas; h.typeEl = typeEl; h.program = prog;
+  h.u = {
+    res: gl.getUniformLocation(prog, 'uRes'),
+    nodes: gl.getUniformLocation(prog, 'uNodes[0]'),
+    time: gl.getUniformLocation(prog, 'uTime'),
+    alpha: gl.getUniformLocation(prog, 'uAlpha'),
+    baseR: gl.getUniformLocation(prog, 'uBaseR'),
+    text: gl.getUniformLocation(prog, 'uText'),
+  };
+  h.nodes = HERO_TAIL.map(() => ({ x: 0, y: 0, vx: 0, vy: 0 }));
+  h.packed = new Float32Array(HERO_TAIL.length * 4);
+  h.tex = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, h.tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.uniform1i(h.u.text, 0);
+  gl.clearColor(0, 0, 0, 0);
+  h.ready = true;
+
+  const off = () => { if (h.on) h.on = false; };
   window.addEventListener('pointermove', (e) => {
-    if (!h.fine || e.pointerType === 'touch' || reducedMotion || window.innerWidth < 760) { off(); return; }
+    if (!h.fine || e.pointerType === 'touch' || reducedMotion || window.innerWidth < 760 || state.modalOpen || state.menuOpen) { off(); return; }
+    if (h.layoutDirty) layoutHeroFluid();
     const r = typeEl.getBoundingClientRect();
-    const pad = 14;
+    const pad = 10;
     const inside = e.clientX >= r.left - pad && e.clientX <= r.right + pad && e.clientY >= r.top - pad && e.clientY <= r.bottom + pad;
     if (!inside) { off(); return; }
-    h.tx = e.clientX; h.ty = e.clientY;
+    const cr = canvas.getBoundingClientRect();
+    if (!cr.width || !cr.height) return;
+    h.target.x = e.clientX - cr.left;
+    h.target.y = e.clientY - cr.top;
     if (!h.on) {
-      h.on = true; h.x = h.tx; h.y = h.ty;
-      updateHeroLens(0, true);
-      lens.classList.add('is-on');
+      h.on = true; h.settled = 0; h.fade = 0;
+      for (const n of h.nodes) { n.x = h.target.x; n.y = h.target.y; n.vx = 0; n.vy = 0; }
     }
   }, { passive: true });
   document.addEventListener('pointerleave', off);
   window.addEventListener('blur', off);
   window.addEventListener('scroll', off, { passive: true });
+  window.addEventListener('resize', () => { h.layoutDirty = true; off(); }, { passive: true });
+  motionQuery.addEventListener?.('change', () => { if (reducedMotion) off(); });
+  layoutHeroFluid();
 }
 
-function updateHeroLens(dt, snap) {
-  const h = state.heroLens, lens = els.heroLens, copy = els.heroLensCopy, typeEl = els.heroType;
-  if (!lens || !copy || !typeEl || !h.on) return;
-  if (!h.fine || reducedMotion || window.innerWidth < 760) {
-    h.on = false; lens.classList.remove('is-on'); return;
+function layoutHeroFluid() {
+  const h = state.heroFluid, canvas = h.canvas, typeEl = h.typeEl;
+  if (!h.ready || !canvas || !typeEl) return;
+  const hero = canvas.parentElement;
+  const hr = hero.getBoundingClientRect();
+  const tr = typeEl.getBoundingClientRect();
+  if (!tr.width || !tr.height) return;
+  const padX = 60, padY = 70;
+  const left = Math.floor(tr.left - hr.left - padX);
+  const top = Math.floor(tr.top - hr.top - padY);
+  const w = Math.ceil(tr.width + padX * 2);
+  const hh = Math.ceil(tr.height + padY * 2);
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.style.left = left + 'px';
+  canvas.style.top = top + 'px';
+  canvas.style.width = w + 'px';
+  canvas.style.height = hh + 'px';
+  const cw = Math.round(w * dpr), chh = Math.round(hh * dpr);
+  if (canvas.width !== cw) canvas.width = cw;
+  if (canvas.height !== chh) canvas.height = chh;
+  const cs = getComputedStyle(typeEl);
+  h.w = w; h.h = hh; h.dpr = dpr;
+  h.fontSize = parseFloat(cs.fontSize) || 180;
+  h.baseR = clamp(h.fontSize * 0.30, 40, 84);
+  h.originX = hr.left + left;
+  h.originY = hr.top + top;
+  h.layoutDirty = false;
+  buildHeroFluidText(cs);
+}
+
+// Raster copy of the DOM name, drawn char by char at the exact span positions.
+function buildHeroFluidText(cs) {
+  const h = state.heroFluid, gl = h.gl, typeEl = h.typeEl;
+  const tc = document.createElement('canvas');
+  tc.width = h.canvas.width; tc.height = h.canvas.height;
+  const ctx = tc.getContext('2d');
+  ctx.scale(h.dpr, h.dpr);
+  ctx.clearRect(0, 0, h.w, h.h);
+  ctx.font = `${cs.fontWeight} ${h.fontSize}px ${cs.fontFamily}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#ffffff';
+  const probe = ctx.measureText('H');
+  const asc = probe.fontBoundingBoxAscent ?? h.fontSize * 0.74;
+  const desc = probe.fontBoundingBoxDescent ?? h.fontSize * 0.26;
+  const ls = parseFloat(cs.letterSpacing) || -0.018 * h.fontSize;
+  for (const ch of $$('.hero-word .ch', typeEl)) {
+    const r = ch.getBoundingClientRect();
+    const x = r.left - h.originX + r.width / 2 - ls / 2;
+    const baseline = r.top - h.originY + (r.height - (asc + desc)) / 2 + asc;
+    ctx.fillText(ch.textContent, x, baseline);
   }
-  const k = snap ? 1 : 1 - Math.exp(-dt * 20);
-  h.x += (h.tx - h.x) * k;
-  h.y += (h.ty - h.y) * k;
-  const rect = typeEl.getBoundingClientRect();
-  const R = lens.offsetWidth / 2 || 60;
-  lens.style.transform = `translate3d(${h.x.toFixed(2)}px, ${h.y.toFixed(2)}px, 0) translate(-50%, -50%)`;
-  copy.style.width = rect.width.toFixed(2) + 'px';
-  copy.style.height = rect.height.toFixed(2) + 'px';
-  copy.style.left = (rect.left - h.x + R).toFixed(2) + 'px';
-  copy.style.top = (rect.top - h.y + R).toFixed(2) + 'px';
-  copy.style.transformOrigin = `${(h.x - rect.left).toFixed(2)}px ${(h.y - rect.top).toFixed(2)}px`;
-  copy.style.transform = 'scale(1.12)';
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, h.tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, tc);
+}
+
+function updateHeroFluid(dt, now) {
+  const h = state.heroFluid;
+  if (!h.ready) return;
+  const allowed = h.fine && !isCoarse && !reducedMotion && window.innerWidth >= 760;
+  if (!allowed) {
+    h.on = false; h.fade = 0;
+    if (h.drawn) { h.gl.clear(h.gl.COLOR_BUFFER_BIT); h.drawn = false; }
+    return;
+  }
+  if (!h.on && h.fade <= 0.001) {
+    if (h.drawn) { h.gl.clear(h.gl.COLOR_BUFFER_BIT); h.drawn = false; }
+    return;
+  }
+  if (h.layoutDirty) layoutHeroFluid();
+  dt = Math.min(dt, 0.033);
+  const t = now / 1000;
+  const nodes = h.nodes;
+
+  // Head follows the pointer with a light underdamped spring; each tail node
+  // follows the one before it, so the body lags, bends and contracts on its own.
+  h.target.x = clamp(h.target.x, 0, h.w);
+  h.target.y = clamp(h.target.y, 0, h.h);
+  heroSpring(nodes[0], h.target.x, h.target.y, 120, 13, dt);
+  for (let i = 1; i < nodes.length; i++) {
+    heroSpring(nodes[i], nodes[i - 1].x, nodes[i - 1].y, 110 - i * 3, 11.5 - i * 0.25, dt);
+  }
+  h.fade = h.on ? Math.min(1, h.fade + dt * 6.0) : Math.max(0, h.fade - dt * 4.2);
+  if (!h.on && h.fade <= 0.001) return;
+
+  const speed = Math.abs(nodes[0].vx) + Math.abs(nodes[0].vy) + Math.abs(nodes[7].vx) + Math.abs(nodes[7].vy);
+  const gap = Math.hypot(h.target.x - nodes[0].x, h.target.y - nodes[0].y);
+  if (h.on && gap < 1 && speed < 16) h.settled += dt; else h.settled = 0;
+  h.frame++;
+  // When the pointer rests, keep the slow surface ripples but draw at half rate.
+  if (h.on && h.settled > 0.4 && (h.frame & 1)) return;
+
+  const gl = h.gl;
+  const baseR = h.baseR * (0.72 + 0.28 * h.fade);
+  const r0 = baseR / Math.sqrt(HERO_TAIL_SQ);
+  const packed = h.packed;
+  for (let i = 0; i < nodes.length; i++) {
+    const n = nodes[i];
+    const wob = 1.8 + i * 0.55;
+    const wx = Math.sin(t * (1.9 - i * 0.08) + i * 1.9) * wob;
+    const wy = Math.cos(t * (1.5 - i * 0.06) + i * 2.4) * wob;
+    const breath = 1 + 0.11 * Math.sin(t * 1.55 + i * 0.85) + 0.05 * Math.sin(t * 2.4 - i * 1.3);
+    packed[i * 4] = n.x + wx;
+    packed[i * 4 + 1] = n.y + wy;
+    packed[i * 4 + 2] = r0 * HERO_TAIL[i] * breath;
+    packed[i * 4 + 3] = 0;
+  }
+  gl.viewport(0, 0, h.canvas.width, h.canvas.height);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.useProgram(h.program);
+  gl.uniform2f(h.u.res, h.w, h.h);
+  gl.uniform4fv(h.u.nodes, packed);
+  gl.uniform1f(h.u.time, t);
+  gl.uniform1f(h.u.alpha, h.fade);
+  gl.uniform1f(h.u.baseR, baseR);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  h.drawn = true;
 }
 let lastTrigger = null;
 let loaderProgress = 0;
@@ -899,12 +1151,104 @@ function renderProfileLists() {
 }
 
 function renderContactLinks() {
-  els.contactLinks.innerHTML = CONTACT_LINKS.map((l) => `
-    <li><a class="contact-link" href="${esc(l.href)}"${l.external ? ' target="_blank" rel="noopener noreferrer"' : ''} aria-label="${esc(l.label)}: ${esc(l.value)}${l.external ? ' (opens in a new tab)' : ''}">
+  els.contactLinks.innerHTML = CONTACT_LINKS.map((l) => {
+    const ext = /^https?:/i.test(l.href || '');
+    return `
+    <li><a class="contact-link" href="${esc(l.href)}"${ext ? ' target="_blank" rel="noopener noreferrer"' : ''} aria-label="${esc(l.label)}: ${esc(l.value)}${ext ? ' (opens in a new tab)' : ''}">
       <span class="link-label">${esc(l.label)}</span>
       <span class="link-value">${esc(l.value).replace('@', '<wbr>@')}</span>
       <span class="link-arrow" aria-hidden="true">↗</span>
-    </a></li>`).join('');
+    </a></li>`;
+  }).join('');
+}
+
+/* ---------- CMS content (published records from /api/public/content) ---------- */
+function renderHeroName(name) {
+  const el = els.heroType;
+  if (!el) return;
+  const words = String(name || 'ANSH KAMKAR').trim().split(/\s+/).filter(Boolean).slice(0, 4);
+  let n = 0;
+  el.innerHTML = (words.length ? words : ['ANSH', 'KAMKAR']).map((w) => `<span class="hero-word">${Array.from(w).map((c) => `<span class="ch" style="--i:${n++}">${esc(c)}</span>`).join('')}</span>`).join('');
+  fitHeroName();
+}
+
+function applySiteContent(data) {
+  if (!data) return;
+  const s = data.settings || {}, a = data.about || {};
+  const setText = (sel, text) => { const el = $(sel); if (el && text != null) el.textContent = text; };
+  const setLines = (sel, text) => { const el = $(sel); if (el && text != null) el.innerHTML = esc(text).replace(/\n/g, '<br />'); };
+  if (s.title) document.title = s.title;
+  if (s.heroName) renderHeroName(s.heroName);
+  setLines('.hero-role', s.heroRole); setLines('.hero-note', s.heroNote); setLines('.hero-tagline', s.heroTagline);
+  setText('.intro-copy .lead', s.introLead); setLines('.intro-side .aside', s.introAside);
+  setText('.contact-lead', s.contactLead); setText('.contact-note', s.contactNote);
+  setText('.footer-name', s.footerName); setText('.footer-tag', s.footerTag); setText('.footer-meta', s.footerMeta);
+  setLines('.about-kicker', a.kicker); setText('.about-text', a.lead); setText('.about-soft', a.soft);
+
+  const edu = Array.isArray(data.education) ? data.education : [];
+  const exp = Array.isArray(data.experience) ? data.experience : [];
+  if (edu[0]) {
+    if (edu[0].course) setText('.fact-big', String(edu[0].course).toUpperCase());
+    if (edu[0].institution) setText('.fact-mid', String(edu[0].institution).toUpperCase());
+  }
+  if (Array.isArray(data.interests)) INTERESTS.splice(0, INTERESTS.length, ...data.interests.map(String));
+  if (Array.isArray(data.skills)) {
+    SKILLS.splice(0, SKILLS.length, ...data.skills.map((name, i) => ({
+      no: pad2(i + 1), name: String(name),
+      span: i === 0 ? 'span-7' : i === 1 ? 'span-5' : (i === 5 && data.skills.length <= 6) ? 'span-12' : 'span-4',
+    })));
+  }
+  if (Array.isArray(s.contactLinks)) {
+    CONTACT_LINKS.splice(0, CONTACT_LINKS.length, ...s.contactLinks.map((l) => ({
+      label: String(l.label || '').toUpperCase(), value: String(l.value || l.href || ''), href: String(l.href || ''),
+      external: /^https?:/i.test(l.href || ''),
+    })));
+  }
+
+  const extra = [];
+  edu.slice(1).forEach((e) => {
+    const t = [e.course, e.institution].filter(Boolean).join(' — ');
+    if (t) extra.push([t, [e.start_year, e.end_year].filter(Boolean).join(' – ')]);
+  });
+  exp.forEach((e) => {
+    const t = [e.role, e.organisation].filter(Boolean).join(' — ');
+    if (t) extra.push([t, [e.start_date, e.end_date].filter(Boolean).join(' – ')]);
+  });
+  const extraWrap = $('#about-extra'), extraList = $('#extra-list');
+  if (extraWrap && extraList) {
+    if (extra.length) {
+      extraList.innerHTML = extra.map(([t, d], i) => `<li><span class="int-no">${pad2(i + 1)}</span><span class="int-name">${esc(t)}${d ? ` (${esc(d)})` : ''}</span></li>`).join('');
+      extraWrap.hidden = false;
+    } else extraWrap.hidden = true;
+  }
+
+  const nav = s.nav || {};
+  [['work', '#work'], ['about', '#about'], ['contact', '#contact']].forEach(([key, hash]) => {
+    const on = nav[key] !== false;
+    $$(`.site-nav a[data-nav="${key}"]`).forEach((el) => { el.style.display = on ? '' : 'none'; });
+    $$('.menu-links a').forEach((el) => { if (el.getAttribute('href') === hash) el.style.display = on ? '' : 'none'; });
+  });
+
+  if (Array.isArray(data.projects)) {
+    PROJECTS.splice(0, PROJECTS.length, ...data.projects);
+    state.activeProject = PROJECTS.length ? Math.floor(PROJECTS.length / 2) : 0;
+  }
+  renderDeckTabs();
+  renderProfileLists();
+  renderContactLinks();
+  if (PROJECTS.length) setActiveProject(state.activeProject);
+  fitHeroName();
+}
+
+async function loadPublicContent() {
+  const preview = new URLSearchParams(location.search).get('preview') || '';
+  const url = '/api/public/content' + (preview ? '?preview=' + encodeURIComponent(preview) : '');
+  const res = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+  if (!res.ok) throw new Error('Content request failed (' + res.status + ')');
+  const data = await res.json();
+  applySiteContent(data);
+  const hasPreview = preview && Array.isArray(data.projects) && data.projects.some((p) => p.id === preview);
+  return { previewId: hasPreview ? preview : '' };
 }
 
 /* ---------- deck caption + keyboard/touch project index ---------- */
@@ -935,7 +1279,8 @@ function stepPreview(dir) {
 const isPh = (v) => v == null || (typeof v === 'string' && isPlaceholder(v));
 const safeUrl = (v) => (typeof v === 'string' && !isPh(v) && /^(https?:\/\/|mailto:)/i.test(v.trim())) ? v.trim() : null;
 const mediaSrc = (v) => (typeof v === 'string' && v.trim() && !isPlaceholder(v.trim())) ? v.trim() : null;
-const shotData = (s) => (typeof s === 'string' ? { src: s, alt: '' } : (s && s.src ? s : null));
+const shotData = (s) => (typeof s === 'string' ? { src: s, alt: '', kind: 'image' } : (s && s.src ? { src: s.src, alt: s.alt || '', kind: s.kind || 'image' } : null));
+const lines = (s) => esc(s == null ? '' : s).replace(/\n/g, '<br />');
 
 function renderCase(i) {
   caseIndex = i;
@@ -955,6 +1300,12 @@ function renderCase(i) {
   const shots = (p.screenshots || []).map(shotData).filter(Boolean);
   const gh = safeUrl(p.github);
   const demo = safeUrl(p.liveDemo);
+  const problem = isPh(p.problem) ? '' : p.problem;
+  const challenges = isPh(p.challenges) ? '' : p.challenges;
+  const notes = isPh(p.notes) ? '' : p.notes;
+  const sections = (p.sections || []).filter((s) => s && (s.title || s.body));
+  const extraLinks = (p.extraLinks || []).map((l) => ({ label: (l.label || 'LINK').toUpperCase(), url: safeUrl(l.url) })).filter((l) => l.url);
+  const sectionsHtml = sections.length ? `<div class="case-body"><div class="case-col">${sections.map((s) => `<section class="case-sec"><h3>${esc(s.title || 'MORE')}</h3><p class="case-p">${lines(s.body)}</p></section>`).join('')}</div></div>` : '';
 
   const features = featureList.map((f) => `<li class="${isPlaceholder(f) ? 'is-ph' : ''}">${esc(f)}</li>`).join('');
   const tech = techList.map((t) => `<span class="stack-chip${isPlaceholder(t) ? ' is-ph' : ''}">${esc(t)}</span>`).join('');
@@ -967,7 +1318,7 @@ function renderCase(i) {
 
   const galleryItems = shots.length ? shots : [{ src: null }, { src: null }];
   const gallery = galleryItems.slice(0, 6).map((s, k) => {
-    if (s.src) return `<figure class="case-shot"><div class="case-shot-media"><img src="${esc(s.src)}" alt="${esc(s.alt || `${name} screenshot ${k + 1}`)}" loading="lazy" /></div><figcaption>${esc(s.alt || 'PROJECT VIEW')}</figcaption></figure>`;
+    if (s.src) return `<figure class="case-shot"><div class="case-shot-media">${s.kind === 'video' ? `<video src="${esc(s.src)}" controls muted playsinline preload="metadata" aria-label="${esc(s.alt || `${name} clip ${k + 1}`)}"></video>` : `<img src="${esc(s.src)}" alt="${esc(s.alt || `${name} screenshot ${k + 1}`)}" loading="lazy" />`}</div><figcaption>${esc(s.alt || 'PROJECT VIEW')}</figcaption></figure>`;
     return `<figure class="case-shot"><div class="case-shot-media"><div class="case-viz"><span class="case-viz-label">[ ADD SCREENSHOT — DETAIL 0${k + 1} ]</span><span class="case-viz-cross" aria-hidden="true">+</span></div></div><figcaption>DETAIL 0${k + 1} / PLACEHOLDER</figcaption></figure>`;
   }).join('');
 
@@ -994,13 +1345,16 @@ function renderCase(i) {
         <div class="case-col">
           <section class="case-sec">
             <h3>OVERVIEW</h3>
-            <p class="case-lead">${esc(overview)}</p>
+            <p class="case-lead">${lines(overview)}</p>
             ${overviewPh ? '<p class="case-ph">[ ADD OVERVIEW — THE IDEA, THE AUDIENCE AND WHAT MAKES IT USEFUL. ]</p>' : ''}
           </section>
           <section class="case-sec">
             <h3>MOTIVATION</h3>
-            ${motivationPh ? '<p class="case-ph">[ ADD MOTIVATION — WHY THIS PROJECT EXISTS AND WHAT IT EXPLORES. ]</p>' : `<p class="case-p">${esc(p.motivation)}</p>`}
+            ${motivationPh ? '<p class="case-ph">[ ADD MOTIVATION — WHY THIS PROJECT EXISTS AND WHAT IT EXPLORES. ]</p>' : `<p class="case-p">${lines(p.motivation)}</p>`}
           </section>
+          ${problem ? `<section class="case-sec"><h3>PROBLEM</h3><p class="case-p">${lines(problem)}</p></section>` : ''}
+          ${challenges ? `<section class="case-sec"><h3>CHALLENGES &amp; LEARNINGS</h3><p class="case-p">${lines(challenges)}</p></section>` : ''}
+          ${notes ? `<section class="case-sec"><h3>ADDITIONAL NOTES</h3><p class="case-p">${lines(notes)}</p></section>` : ''}
         </div>
         <div class="case-col">
           <section class="case-sec">
@@ -1018,6 +1372,7 @@ function renderCase(i) {
           </section>
         </div>
       </div>
+      ${sectionsHtml}
       <section class="case-gallery">
         <h3>ADDITIONAL SCREENS</h3>
         <div class="case-shots">${gallery}</div>
@@ -1027,6 +1382,7 @@ function renderCase(i) {
         <div class="case-link-row">
           ${linkItem('GITHUB', gh, '[ ADD GITHUB LINK ]')}
           ${linkItem('LIVE DEMO', demo, '[ ADD LIVE DEMO LINK ]')}
+          ${extraLinks.map((l) => linkItem(l.label, l.url, '')).join('')}
         </div>
       </section>
       <footer class="case-foot">
@@ -1291,7 +1647,7 @@ function loop(now) {
     els.loaderFill.style.transform = `scaleX(${(loaderProgress / 100).toFixed(3)})`;
     els.loaderPct.textContent = pad2(Math.round(loaderProgress));
   }
-  updateHeroLens(dt);
+  updateHeroFluid(dt, now);
   if (threeApp) threeApp.update(now, dt);
   requestAnimationFrame(loop);
 }
@@ -1305,7 +1661,7 @@ bindInterface();
 bindAnchors();
 initMenu();
 initPointer();
-initHeroLens();
+initHeroFluid();
 initReveal();
 measureScenes();
 fitHeroName();
@@ -1320,6 +1676,14 @@ if ('ResizeObserver' in window) {
 requestAnimationFrame(loop);
 
 (async () => {
+  let previewId = '';
+  try {
+    const loaded = await loadPublicContent();
+    previewId = loaded.previewId || '';
+    measureScenes();
+  } catch (err) {
+    console.warn('CMS content unavailable — showing bundled content.', err);
+  }
   try {
     const app = await initThree();
     threeApp = app;
@@ -1329,6 +1693,10 @@ requestAnimationFrame(loop);
     htmlEl.classList.add('no-webgl', 'gl-ready');
   } finally {
     finishLoader();
+  }
+  if (previewId) {
+    const idx = PROJECTS.findIndex((p) => p.id === previewId);
+    if (idx >= 0) window.setTimeout(() => { if (!els.dialog.open) openCase(idx, els.deckOpen); }, 950);
   }
 })();
 /* ============================================================
@@ -2022,21 +2390,30 @@ async function initThree() {
     const n = deckCards.length;
     const rel = i - (n - 1) / 2;
     const a = Math.abs(rel);
+    const aPose = Math.min(a, 2.3);
+    // The fan keeps the same visual width for any project count: extra cards
+    // overlap more closely and recede deeper, so the deck never leaves the screen.
+    const half = Math.max(1, (n - 1) / 2);
+    const unit = compact ? 0.38 : 0.84;
+    const maxSpan = compact ? 0.82 : 1.74;
+    const spacing = unit * half > maxSpan ? maxSpan / half : unit;
+    const depthUnit = Math.max(0.22, (compact ? 0.2 : 0.24) * Math.min(1, 2.3 / Math.max(a, 0.001)));
+    const tilt = Math.max(0.45, 1 / Math.max(1, n / 5));
     let x, y, z, rx, ry, rz, s = 1;
     if (compact) {
-      x = rel * 0.38;
-      y = 0.255 - a * 0.15 + (i % 2 ? 0.01 : -0.008);
-      z = -a * 0.2 + (i % 2 ? 0.015 : -0.01);
+      x = rel * spacing;
+      y = 0.255 - aPose * 0.15 + (i % 2 ? 0.01 : -0.008);
+      z = -aPose * depthUnit + (i % 2 ? 0.015 : -0.01);
       rx = -0.03;
-      ry = -rel * 0.045;
-      rz = -rel * 0.118 + (i % 2 ? 0.009 : -0.009);
+      ry = -clamp(rel, -4, 4) * 0.045;
+      rz = -rel * 0.118 * tilt + (i % 2 ? 0.009 : -0.009);
     } else {
-      x = rel * 0.84;
-      y = 0.255 - a * 0.15 + (i % 2 ? 0.016 : -0.012);
-      z = -a * 0.24 + (i % 2 ? 0.02 : -0.015);
-      rx = -0.055 - a * 0.008;
-      ry = -rel * 0.05;
-      rz = -rel * 0.13 + (i % 2 ? 0.012 : -0.012);
+      x = rel * spacing;
+      y = 0.255 - aPose * 0.15 + (i % 2 ? 0.016 : -0.012);
+      z = -aPose * depthUnit + (i % 2 ? 0.02 : -0.015);
+      rx = -0.055 - aPose * 0.008;
+      ry = -clamp(rel, -4, 4) * 0.05;
+      rz = -rel * 0.13 * tilt + (i % 2 ? 0.012 : -0.012);
     }
     // nearby cards part slightly to give the lifted card room
     if (lifted >= 0 && i !== lifted) {

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>ANSH KAMKAR — Admin Access</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400;0,6..96,500;1,6..96,400&family=Inter+Tight:wght@400;500;600;800;900&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/admin.css" />
+</head>
+<body>
+  <!-- LOGIN / SETUP -->
+  <section class="login-view" id="login-view">
+    <div class="login-bg" aria-hidden="true"></div>
+    <div class="login-wrap">
+      <header class="login-brand">
+        <span class="brand-mark">AK<span class="dot">°</span></span>
+        <p class="brand-label">ANSH KAMKAR</p>
+      </header>
+      <div class="login-card">
+        <p class="eyebrow" id="login-eyebrow">PRIVATE AREA</p>
+        <h1 class="login-title" id="login-title">ADMIN<br />ACCESS</h1>
+        <p class="login-sub" id="login-sub">Enter your administrator password.</p>
+
+        <form id="login-form" class="form" autocomplete="off" hidden>
+          <div class="field">
+            <label for="login-password">PASSWORD</label>
+            <div class="pw-wrap">
+              <input id="login-password" name="password" type="password" autocomplete="current-password" minlength="1" maxlength="200" required />
+              <button type="button" class="pw-toggle" id="login-pw-toggle" aria-label="Show password" aria-pressed="false">SHOW</button>
+            </div>
+          </div>
+          <p class="form-msg error" id="login-error" role="alert" hidden></p>
+          <button type="submit" class="btn primary wide" id="login-submit"><span>ENTER DASHBOARD</span><i aria-hidden="true">→</i></button>
+          <p class="form-hint">Sessions expire after 12 hours. A password is never stored in the browser or source code.</p>
+        </form>
+
+        <form id="setup-form" class="form" autocomplete="off" hidden>
+          <div class="field">
+            <label for="setup-key">SETUP KEY</label>
+            <div class="pw-wrap">
+              <input id="setup-key" name="setupKey" type="password" autocomplete="off" required />
+              <button type="button" class="pw-toggle" data-toggle="setup-key">SHOW</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="setup-password">CREATE ADMIN PASSWORD</label>
+            <div class="pw-wrap">
+              <input id="setup-password" name="password" type="password" autocomplete="new-password" minlength="10" maxlength="200" required />
+              <button type="button" class="pw-toggle" data-toggle="setup-password">SHOW</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="setup-confirm">CONFIRM PASSWORD</label>
+            <div class="pw-wrap">
+              <input id="setup-confirm" name="confirm" type="password" autocomplete="new-password" minlength="10" maxlength="200" required />
+              <button type="button" class="pw-toggle" data-toggle="setup-confirm">SHOW</button>
+            </div>
+          </div>
+          <p class="form-msg error" id="setup-error" role="alert" hidden></p>
+          <button type="submit" class="btn primary wide" id="setup-submit"><span>CREATE ADMINISTRATOR</span><i aria-hidden="true">→</i></button>
+          <p class="form-hint">The setup key is the secret <code>ADMIN_SETUP_KEY</code> saved in Sites → Secrets. Use a password of at least 10 characters. This form closes permanently after the first administrator is created.</p>
+        </form>
+
+        <div id="locked-msg" class="locked" hidden>
+          <p>Administrator setup is locked because the setup key secret is not set.</p>
+          <p>Add a secret named <code>ADMIN_SETUP_KEY</code> in your Sites panel, deploy, then reload this page. Enter the same value in the setup form.</p>
+        </div>
+      </div>
+      <footer class="login-foot"><span>ANSH KAMKAR / PORTFOLIO CMS</span><a href="/">← BACK TO WEBSITE</a></footer>
+    </div>
+  </section>
+
+  <!-- DASHBOARD -->
+  <div class="app" id="app-view" hidden>
+    <aside class="sidebar" id="sidebar" aria-label="Admin navigation">
+      <a class="side-brand" href="#/overview" data-route="overview">
+        <span class="brand-mark">AK<span class="dot">°</span></span>
+        <span><b>ANSH KAMKAR</b><small>CONTENT ADMIN</small></span>
+      </a>
+      <nav class="side-nav" id="side-nav">
+        <button type="button" data-route="overview"><span>01</span>Overview</button>
+        <button type="button" data-route="projects"><span>02</span>Projects</button>
+        <button type="button" data-route="about"><span>03</span>About Me</button>
+        <button type="button" data-route="skills"><span>04</span>Skills &amp; Technologies</button>
+        <button type="button" data-route="education"><span>05</span>Education &amp; Experience</button>
+        <button type="button" data-route="media"><span>06</span>Media Library</button>
+        <button type="button" data-route="settings"><span>07</span>Website Settings</button>
+      </nav>
+      <div class="side-foot">
+        <a href="/" target="_blank" rel="noopener" class="side-link">VIEW WEBSITE ↗</a>
+        <button type="button" class="side-logout" id="logout-btn">LOGOUT</button>
+      </div>
+    </aside>
+    <div class="main-col">
+      <header class="topbar">
+        <button type="button" class="menu-btn" id="side-toggle" aria-label="Open navigation" aria-expanded="false">MENU</button>
+        <div class="crumb" id="crumb">OVERVIEW</div>
+        <div class="top-actions">
+          <span class="session-note" id="session-note"></span>
+          <a href="/" target="_blank" rel="noopener" class="btn ghost sm">View site ↗</a>
+        </div>
+      </header>
+      <main class="main" id="main-view" tabindex="-1"></main>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toast-wrap" aria-live="polite"></div>
+  <div class="modal" id="modal" hidden>
+    <div class="modal-backdrop" data-modal-close></div>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head"><h2 id="modal-title"></h2><button type="button" class="icon-btn" data-modal-close aria-label="Close">✕</button></div>
+      <div class="modal-body" id="modal-body"></div>
+    </div>
+  </div>
+  <script type="module" src="/admin.js"></script>
+</body>
+</html>

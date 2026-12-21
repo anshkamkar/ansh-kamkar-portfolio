@@ -10,8 +10,9 @@ const dist = join(root, 'dist')
 
 await rm(dist, { recursive: true, force: true })
 await mkdir(dist, { recursive: true })
-await cp(join(root, 'index.html'), join(dist, 'index.html'))
-await cp(join(root, 'projects.js'), join(dist, 'projects.js'))
+for (const name of ['index.html', 'projects.js', 'admin.html', 'admin.css', 'admin.js']) {
+  await cp(join(root, name), join(dist, name))
+}
 
 for (const name of ['assets', 'public']) {
   const from = join(root, name)
