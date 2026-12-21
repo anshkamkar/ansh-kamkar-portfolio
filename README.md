@@ -1,109 +1,126 @@
-# Ansh Kamkar — Editorial Digital Portfolio
+# Ansh Kamkar — Editorial Portfolio
 
-A single-page interactive portfolio with a private content manager at `/admin`: a giant editorial serif name (Bodoni Moda) on pure black, an organic liquid blob that lives only on that name, a data-driven fan of physical glass project cards, and an editorial case-file view for each project. Built with plain HTML, CSS and JavaScript plus Three.js r170 through an import map. The Cloudflare Worker in `worker/index.js` serves content from D1 and files from R2.
+A single-page interactive portfolio for Ansh Kamkar, with a private content manager at `/admin`. The public site is plain HTML, CSS and JavaScript with no build step and no third-party JavaScript. The Cloudflare Worker in `worker/index.js` serves content from D1 and media from R2.
 
-Everything for the page lives in **`index.html`**. All project content lives in **`projects.js`**.
+Everything for the public page lives in **`index.html`**. Bundled fallback project data lives in **`projects.js`**. Security notes, manual dashboard actions and the production checklist are in **[SECURITY.md](SECURITY.md)**.
 
 ## Run locally
 
 ```sh
-bun run dev        # or: npm run dev  /  node server.mjs
+npm run dev        # or: node server.mjs
 ```
 
-Open <http://localhost:3000>. No install or build step is required. `server.mjs` is a tiny static file server with no dependencies.
+Open <http://localhost:3000>. No install is required. `server.mjs` is a zero-dependency static server. It also applies the same security headers and CSP as the Worker, and maps `/admin` to `admin.html`, so you can test the pages locally. The local static server has no D1, R2 or API routes; the public page falls back to `projects.js` and the admin page shows its offline message.
 
-The browser needs internet access for:
+The browser loads fonts from Google Fonts:
 
-- Three.js r170, loaded through the import map in `<head>` from jsDelivr.
-- Bodoni Moda (roman + italic), Inter Tight (800/900), Cormorant Garamond (roman + italic) and IBM Plex Mono, loaded from Google Fonts.
+- Bodoni Moda (hero name and editorial accents)
+- Instrument Serif italic (serif accent words and short statements)
+- Inter Tight (primary sans-serif: navigation, paragraphs, project names, metadata, UI)
 
-The hero name is flat HTML typography, so it stays visible even if WebGL is unavailable. In that case the project index below the deck still opens the case files.
+## Visual direction
 
-## Hero and liquid blob
+- Deep black page with warm-white type, thin rules and no boxed dashboard cards. The hero is an ivory (`#f5f4f0`) panel with the giant `ANSH KAMKAR` name in Bodoni Moda.
+- Typography is mostly sans-serif (Inter Tight). Instrument Serif italic and Bodoni Moda are used sparingly as accents in headlines, the About profile and selected project titles.
+- Sections use responsive side padding and about 93% of the viewport width on desktop. Paragraphs keep a comfortable reading width.
+- Spectral colour appears only in the selected project's icon and radial glow (orange `#ff7a2e`, violet `#8b6cff`, blue `#4f8cff`, warm accents). There are no blue/pink/purple page gradients and no monospace on the public site.
 
-- `ANSH KAMKAR` is flat, warm-white (`#f5f4f0`) Bodoni Moda on pure black, fitted to almost the full viewport width on one line on tablet and desktop. On screens under 760px it becomes two centred lines: ANSH above KAMKAR.
-- Supporting copy is practical: role at top left, a short italic note at top right, a short italic line at bottom left and a scroll cue at bottom right.
-- The liquid blob is the only optical effect on the hero name. A short chain of spring-driven metaballs forms one viscous, asymmetric shape under the pointer. The trailing nodes lag behind the head, so fast movement stretches and bends the body, and it contracts again when the pointer stops or turns.
-- A small WebGL canvas over the name draws the blob from a metaball field with soft warp ripples. Inside the blob it bends a raster copy of the name, adds thin chromatic edges, silver and violet rim light, and flips letters to black on a bright crest. Outside the blob the canvas is transparent. The blob fades and shrinks when the pointer leaves the name.
-- It is disabled on touch/coarse pointers, under 760px, and with `prefers-reduced-motion`. Without WebGL the static name stays in place. The original name never moves and stays readable to assistive technology.
-- The hero has no 3D object, beam, spotlight, photograph or placeholder image.
+## Sections and interactions
 
-## Project deck
+### Hero
 
-The Selected Work section is the only place with the physical glass playing-card look. Five dark glass cards sit in a fan: one central card (project 03, focusknob.) with two cards to the left and two to the right. The deck is full-bleed and sized to fill most of the viewport.
+- `ANSH KAMKAR` is fitted to the viewport (one line on desktop/tablet, two centred lines under 760px). Role text sits top left, an italic note top right, the tagline bottom left and a scroll cue bottom right.
+- On desktop with a fine pointer, a WebGL liquid blob follows the pointer over the name inside the hero only. It samples a raster copy of the hero typography and inverts the colours under the liquid.
+- On scroll, a second WebGL layer paints an organic ink spill that flips the hero from ivory to black and switches the header to light text. Without WebGL, or on mobile/touch, a CSS dark fallback is used.
+- The hero intro has no 3D object or placeholder image.
 
-Each card is a separate Three.js object with:
+### Introduction — What drives me
 
-- an extruded rounded slab in smoky dark glass, with real thickness and bevelled edges;
-- a thin polished chrome rim;
-- a canvas face with a fine diamond crosshatch, a chrome-bordered diamond number plate, and flat project number, name and description;
-- a thin spectral edge loop and inner keyline that travel orange → violet → blue → white → accent;
-- a clear-glass sheen layer that catches studio strip lights.
+- A short label, a large sans-serif statement with one serif italic line, a lead paragraph and an italic side note. It covers curiosity about technology, experimenting, building independently and turning ideas into working experiences.
 
-Interaction:
+### Selected Work — radial sunburst
 
-- **Hover (desktop):** raycasting finds the card under the pointer. It lifts toward the viewer, scales up, tilts toward the cursor, brightens its rim and edges, and its lower panel changes to show the category, tagline and an open cue. Neighbouring cards move aside.
-- **Click / tap:** the chosen card moves forward to the centre, turns front-facing and expands to fill the viewport. The case file then fades in. `[ CLOSE ]` or `Escape` reverses the motion and returns every card to its place. Cards cannot be activated during the transition.
-- **Keyboard:** every card has a real button in the project index. Focus or hover a tab to lift its card; press Enter to open the case file. Focus returns to the trigger after closing.
-- **Compact screens (under 900px):** the same fan is kept, but the cards overlap more and the outer two tuck past the screen edges. One card is about 62% of the screen width. Tap any card to open it.
+- Projects are arranged as a radial typographic sunburst above a centred app icon. Project names are large sans-serif buttons; the active project name appears in the centre with its category, tagline and an icon or serif monogram.
+- **Natural scroll:** the work track has a scroll runway. Scrolling rotates the sunburst continuously and sets the active project; there is no scroll snapping or scroll lock.
+- **Hover/focus (desktop):** the hovered project name grows, bolds, lifts outward and brightens. There is no glow or coloured outline on the text.
+- **Click/tap:** clicking the active project title or the centre icon opens its case file with a diagonal "zipper" transition. Clicking another project rotates it active and scrolls to it.
+- **Keyboard:** every project is a real button. Inactive rays are removed from the tab order; the active ray and centre button open the case file. `Escape` closes it and focus returns to the trigger.
+- With more projects, the ray size and spacing scale down and the scroll runway grows so every project remains reachable.
 
-The WebGL scene contains only the deck. It uses a white key light, a cool rim light and a low-intensity studio environment with softbox strips. There are no cursor lights, coloured spotlights, floating cards or other 3D objects in later sections. Rendering pauses while the case file or mobile menu is open, and when the tab is hidden.
+### About — Who am I?
+
+- A large typographic composition of sans-serif and serif italic words, followed by an italic kicker, a personal profile paragraph and the single line "I learn best by building."
+- The profile uses only confirmed facts: B.Tech AI & ML student at MIT ADT University, machine learning and software development, self-built iOS apps with SwiftUI/Xcode, UI/UX, creative technology, interactive experiences, 3D, Figma/Blender, C++/Java/Python.
+- Interests and areas of practice are shown once, as flowing inline lists with typographic separators.
+
+### Contact and footer
+
+- Closing headline with a serif italic word, sans-serif lead and note, and the real contact links from the CMS. Footer with brand, copyright line and back-to-top link.
+
+### Case file
+
+- A `<dialog>` with a sticky close bar, title (Bodoni Moda), italic serif tagline, category/year metadata, hero image or placeholder, overview, motivation, optional problem/challenges/notes, features, technology chips, development process, extra sections, additional screens and links.
+- Body text is sans-serif. Missing optional content shows a simple placeholder instead of invented data. Images use lazy loading; videos use `preload="metadata"`.
+
+## Performance and accessibility
+
+- Rendering is demand-driven. A single `requestAnimationFrame` loop runs only while the loader, a scroll-linked sunburst rotation, pointer tilt, the hero liquid or the case-file transition is active. At rest no frame is pending, and frames stop when the tab is hidden.
+- The hero liquid freezes when the pointer rests. The ink spill redraws only when scroll position changes.
+- WebGL is disabled on phones, touch/coarse pointers and with `prefers-reduced-motion`; those visitors get the static typographic hero and CSS dark fallback.
+- Canvas pixel ratio is capped at 1.5. There are no backdrop blur filters on the public page, no infinite decorative animations and no blend-mode grain overlay.
+- Other motion uses CSS transforms/opacity and `IntersectionObserver` reveals.
+- `prefers-reduced-motion` removes reveals, transitions, smooth scrolling, the hero liquid and ink spill.
+- Keyboard navigation covers the header, mobile menu, project rays, centre button, case file and footer. Skip link, focus styles and screen-reader text for the hero name are included.
 
 ## Admin CMS (`/admin`)
 
-Open `https://akamkar.freebuff.site/admin` to manage the site. The admin is private, separate from the public navigation, and is not linked from the public site.
+Open `https://<your-domain>/admin` to manage the site. It is private, separate from public navigation and not linked from the public site.
 
-- **Storage:** D1 database (`env.DB`) holds projects, project sections, project-media links, media assets, skills, education, experience, interests, settings, the admin user, sessions and login attempts. The five original projects are seeded on first run. R2 (`env.FILES`) holds uploaded images and videos; the database stores only keys and URLs.
-- **First-time setup:** save a long random value as the secret `ADMIN_SETUP_KEY` in the Sites panel (production environment). Open `/admin`, enter the same value as the setup key, and choose an administrator password of at least 10 characters. The setup form closes permanently after the first administrator exists. No default password exists.
-- **Authentication:** the Worker hashes passwords with PBKDF2-SHA256 (210,000 iterations, random salt). Login sessions use a random token stored hashed in D1, an HTTP-only `SameSite=Strict` cookie with `Secure`, and a 12-hour expiry. Invalid logins are rate limited (8 attempts per 15 minutes per IP). Every `/api/admin/*` route checks the session and same-origin writes. Changing the password signs out other sessions.
-- **Dashboard:** Overview (published, draft, total and media counts, recently edited content, backup export), Projects (create, read, update, delete, draft/publish, preview draft, drag-and-drop order, thumbnails, hero image, gallery uploads and ordering, process steps, extra content sections, links), About Me and interests, Skills & Technologies, Education & Experience, Media Library (upload, search, rename, copy URL, safe delete, reuse), Website Settings (title, hero name and supporting text, intro, contact links, footer, navigation visibility) and change password.
-- **Media files:** JPG, PNG, WebP, GIF, AVIF up to 8 MB and MP4/WebM up to 25 MB. Files are served from `/media/<file>` with long-lived cache headers and range support for video. Deleting a file is refused while any project uses it; deleting a project never deletes files shared with other projects.
-- **Publishing:** saving a draft keeps it off the public site. Publishing writes it to D1 and the public site shows it on the next content fetch, with no redeploy. Admin preview opens `/?preview=<project-id>` in a new tab; only a signed-in admin sees the draft there.
-- **Public content:** `GET /api/public/content` returns published projects (in saved order), published skills and interests, education and experience, contact links and site settings. `index.html` applies this to the DOM, the Three.js deck and the case files. If the API is unavailable, the bundled fallback data is used.
-- **Deck size:** the Three.js deck builds a card for every published project. With more than five projects the fan compresses its spacing and recedes further so every card stays on screen.
+- **Storage:** D1 (`env.DB`) stores projects, project sections, project-media links, media assets, skills, education, experience, interests, settings, the admin user, sessions, login attempts, MFA state and the security audit log. Five original projects are seeded on first run. R2 (`env.FILES`) stores uploaded images and videos; the database stores keys and metadata only.
+- **First-time setup:** set a long random `ADMIN_SETUP_KEY` in the production environment secrets. Open `/admin`, enter that key as the setup key, and create the administrator password (at least 12 characters using three character types). The setup closes permanently after the first administrator exists. Remove the setup key secret after setup.
+- **Authentication:** PBKDF2-SHA256 (100,000 iterations, the Workers maximum, random salt), constant-time comparison, hashed random session tokens, and a `__Host-ak_admin` cookie (`HttpOnly; Secure; SameSite=Strict; Path=/`) with a 12-hour expiry. Every `/api/admin/*` route verifies the session on the server. Writes require a same-origin browser signal and JSON content type for JSON routes.
+- **Rate limiting and MFA:** login, first-time setup and password change are rate limited per IP (and globally for login/setup). Optional TOTP two-factor authentication can be enabled in Website Settings; it includes eight single-use hashed recovery codes and replay protection.
+- **Dashboard:** Overview (counts, recently edited content, security activity, backup export), Projects (create, edit, delete, draft/publish, preview draft, drag-and-drop order, thumbnails, hero image, gallery, process steps, extra sections, links), About Me, Skills & Technologies, Education & Experience, Media Library (upload, search, rename, copy URL, safe delete), Website Settings (site text, contact links, navigation, change password, two-factor authentication).
+- **Media files:** JPG, PNG, WebP, GIF, AVIF up to 8 MB and MP4/WebM up to 25 MB. The Worker checks the file signature and requires the content to match its declared type. Files are served from `/media/<key>` only when used by a published project; draft or unused files are visible only to a signed-in admin. Range requests work for video. Deleting a file is refused while any project uses it.
+- **Publishing:** saving a draft keeps it off the public site. Publishing writes to D1 and the public site shows it on the next content fetch, with no redeploy. Admin preview opens `/?preview=<project-id>` in a new tab; only a signed-in admin sees the draft.
+- **Public content:** `GET /api/public/content` returns published projects (in saved order), published skills and interests, education, experience, contact links and site settings. `index.html` applies this to the DOM, sunburst and case files. Legacy seeded copy for the Intro and About sections is ignored until edited in the CMS. If the API is unavailable, bundled fallback data is used.
 
 ### Fallback content and legacy fields
 
-`projects.js` remains the bundled fallback and seed reference for the five original projects. After the first run, the database is the source of truth for public content. `DEFAULT_PROCESS` and the case-file placeholders stay in `index.html` for missing optional fields.
+`projects.js` is the bundled fallback and seed reference for the five original projects. After the first run, the database is the source of truth. `DEFAULT_PROCESS` and the case-file placeholders in `index.html` cover missing optional fields.
 
 ## Project field reference
 
-Each project record in the CMS supports:
-
 | Field | Purpose |
 | --- | --- |
-| `id`, `order` | Unique id and display position (1 = first card). |
-| `name`, `lower`, `tagline` | Card wordmark, keep-lowercase flag (for `focusknob.`), and the serif italic line. |
-| `category`, `year` | Editorial metadata. `year: null` shows `[ ADD YEAR ]`. |
-| `description` | One-line factual summary, also used as the lead when `overview` is missing. |
-| `overview`, `motivation` | Long-form copy. `null` shows a designed placeholder. |
-| `features` | Array of strings. Items like `[ ADD FEATURE ]` show as dashed placeholders. |
-| `technologies` | Array of names. An empty array shows placeholder chips. |
-| `process` | `[{ title, text }]`. An empty array shows the three placeholder steps. |
-| `thumbnail` | Image path for the card face, or `null` for the typographic face. |
-| `heroImage` | Image path for the large detail image, or `null` for the placeholder. |
-| `screenshots` | `[{ src, alt }]` or plain paths. Empty shows two designed placeholders. |
-| `github`, `liveDemo` | URLs, or `null` for `[ ADD GITHUB LINK ]` / `[ ADD LIVE DEMO LINK ]`. |
-| `accent` | Small spectral accent used on that card's edge. |
+| `id`, `order` | Unique id and display position. |
+| `name`, `lower`, `tagline` | Project name, keep-lowercase flag (for `focusknob.`), and italic serif line. |
+| `category`, `year` | Metadata. Missing year shows "Not set" in the case file. |
+| `description` | One-line factual summary; used as overview when `overview` is empty. |
+| `overview`, `motivation` | Long-form copy; empty fields show a placeholder sentence. |
+| `problem`, `challenges`, `notes` | Optional case-file sections. |
+| `features` | Array of strings. Empty shows placeholder text. |
+| `technologies` | Array of names. Empty shows placeholder text. |
+| `process` | `[{ title, text }]`. Empty shows the three default steps. |
+| `thumbnail` | Media key for the sunburst icon and case icon, or empty for a serif monogram. |
+| `heroImage` | Media key for the case hero image, or empty for a placeholder. |
+| `screenshots` / gallery | Project gallery of images/videos (`{ src, alt }` or paths). |
+| `sections` | Extra `{ title, body }` case-file sections. |
+| `github`, `liveDemo` | `http(s):` URLs; other schemes are stripped on save. |
+| `extraLinks` | Extra `{ label, url }` links. |
+| `accent` | `#rrggbb` accent for the icon/glow. |
+| `status`, `featured`, `sortOrder` | Draft/published state, featured flag, order. |
 
-In the CMS, uploads go to R2 through the Media Library. No screenshots, technologies, links, years or results have been invented — missing content is shown as a placeholder in the case file.
+In the CMS, uploads go to R2 through the Media Library. No screenshots, technologies, links, years or results have been invented; missing content is shown as a placeholder in the case file.
 
-## Art direction
+## Security
 
-- Background `#000000`, warm-white type (`#f5f4f0` / `#ffffff`), restrained neutral greys, and spectral colour only where it shows an interaction or a glass edge: orange `#ff7a2e`, violet `#8b6cff`, blue `#4f8cff`.
-- Display face: Inter Tight 900 (800 for secondary names). Editorial face: Bodoni Moda for the hero name and blob; Cormorant Garamond 500 roman and italic for supporting phrases and long-form copy. Technical labels: IBM Plex Mono, used sparingly.
-- Sections are editorial, not boxed: thin rules, generous spacing, asymmetric columns, no dashboard panels and no placeholder imagery.
-- About is a two-column editorial composition: a sticky statement on the left; education, university, interests and areas of practice on the right. No portrait placeholder.
-- Contact is a short closing section with the headline, one lead line and the real contact links.
-- Decorative bracketed labels and technical annotations were removed. Bracketed text remains only where project data is still missing inside a case file.
+See [SECURITY.md](SECURITY.md) for the security model, backup/restore steps, incident response, manual dashboard actions and the production checklist. In short:
 
-## Accessibility and responsiveness
-
-- Keyboard navigable header, menu, deck index, case file and footer. `Escape` closes the menu and the case file; focus returns to the trigger after closing.
-- The case file uses a real `<dialog>` with a sticky close bar, a visible close button and `Escape` support.
-- Mobile keeps the fanned deck in a touch-friendly form and adds a horizontally scrollable project index. Tablet and phone use lower-detail glass geometry.
-- Mobile hides mouse-only decoration, reduces geometry segments, caps device pixel ratio at 1.5 (desktop at 2).
-- `prefers-reduced-motion` removes reveals, autonomous floating, the liquid blob and smooth scrolling, and shortens the card transition.
+- Strict CSP with hashed inline scripts and self-only scripts, HSTS, `nosniff`, frame protection, referrer and permissions policies.
+- Same-origin CSRF checks, JSON content-type checks, rate limits, audit logging, stronger passwords, optional TOTP MFA and session rotation.
+- Upload content validation by file signature, published-only media access, parameterized SQL and output escaping.
+- `node scripts/security-test.mjs` runs the Worker against an in-memory SQLite database and mock storage. Current result: 130 passed, 0 failed. It tests headers, auth, CSRF, rate limits, uploads, media privacy, MFA, audit log and backup export.
 
 ## Build and publish
 
@@ -112,17 +129,19 @@ npm run build      # copies index.html, projects.js, admin.html, admin.css, admi
 npm run preview    # serves dist/ on port 3000 (static only, no API locally)
 ```
 
-There is no bundling. `deploy.json` and `worker/index.js` serve `dist/` through Freebuff Sites when published. The Worker handles `/admin`, `/api/*` and `/media/*`; all other paths are served from `dist/`.
+There is no bundling. `deploy.json` and `worker/index.js` serve `dist/` through Freebuff Sites when published. The Worker handles `/admin`, `/api/*` and `/media/*`; other paths are served from `dist/`.
 
-Local full-stack test: add a temporary Wrangler config with `main: worker/index.js`, `assets.directory: ./dist`, `assets.binding: ASSETS`, a local D1 binding `DB`, a local R2 binding `FILES`, and a local `vars.ADMIN_SETUP_KEY`; then run `npx wrangler dev --local` and use the local URL. Do not commit local test keys or Wrangler state (`.wrangler/` is ignored).
+Local full-stack test: add a temporary Wrangler config with `main: worker/index.js`, `assets.directory: ./dist`, `assets.binding: ASSETS`, a local D1 binding `DB`, a local R2 binding `FILES`, and a local `vars.ADMIN_SETUP_KEY`; then run `npx wrangler dev --local`. Do not commit test keys or Wrangler state (`.wrangler/` is ignored).
 
 ## Files
 
 | Path | Purpose |
 | --- | --- |
-| `index.html` | The complete public site: markup, CSS, CMS content loader, hero blob shader and the WebGL deck |
+| `index.html` | Complete public site: markup, CSS, CMS content loader, hero WebGL effects, sunburst, case-file renderer and demand-driven animation loop |
 | `admin.html`, `admin.css`, `admin.js` | Private admin CMS interface served at `/admin` |
 | `projects.js` | Bundled fallback and seed reference for the original five projects |
-| `server.mjs` | Zero-dependency static dev/preview server |
+| `worker/index.js`, `deploy.json` | Cloudflare Worker: D1/R2 CMS API, admin auth, MFA, media serving, security headers, static assets |
+| `server.mjs` | Zero-dependency static dev/preview server with security headers |
 | `scripts/build.mjs` | Copies the site and admin files (+ optional assets/) into `dist/` |
-| `worker/index.js`, `deploy.json` | Cloudflare Worker: D1/R2 CMS API, admin auth, media serving, static assets |
+| `scripts/security-test.mjs` | Local Worker security test harness using `node:sqlite` and mock R2/assets |
+| `SECURITY.md` | Security model, manual actions, backups/restore, incident response and deployment checklist |

@@ -3,15 +3,32 @@
 //  Cloudflare Worker. Bindings: DB (D1), FILES (R2), ASSETS, ADMIN_SETUP_KEY (secret).
 // ============================================================
 
-const JSON_H = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
-const SESSION_COOKIE = 'ak_admin';
+const SESSION_COOKIE = '__Host-ak_admin';
 const SESSION_TTL = 12 * 60 * 60; // 12 hours
-const SETUP_TTL = 0;
 const MAX_IMAGE = 8 * 1024 * 1024;
 const MAX_VIDEO = 25 * 1024 * 1024;
+const MAX_JSON = 512 * 1024;
+const MAX_UPLOAD_REQUEST = MAX_VIDEO + 1024 * 1024;
 const IMAGE_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif' };
 const VIDEO_TYPES = { 'video/mp4': 'mp4', 'video/webm': 'webm' };
+const LIMITS = { windowMs: 15 * 60 * 1000, loginIp: 8, loginGlobal: 60, setupIp: 5, setupGlobal: 30, pwIp: 8 };
+const SECURITY_BASE = {
+  'x-content-type-options': 'nosniff',
+  'x-frame-options': 'DENY',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'strict-transport-security': 'max-age=31536000; includeSubDomains',
+  'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=()',
+  'cross-origin-opener-policy': 'same-origin',
+  'x-permitted-cross-domain-policies': 'none',
+};
+const JSON_H = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...SECURITY_BASE };
 
+function withSecurityHeaders(headers, extra = {}) {
+  const h = new Headers(headers || {});
+  for (const [k, v] of Object.entries(SECURITY_BASE)) if (!h.has(k)) h.set(k, v);
+  for (const [k, v] of Object.entries(extra)) h.set(k, v);
+  return h;
+}
 const json = (data, status = 200, extra = {}) => new Response(JSON.stringify(data), { status, headers: { ...JSON_H, ...extra } });
 const err = (message, status = 400, extra = {}) => json({ error: message }, status, extra);
 
@@ -91,6 +108,156 @@ const clip = (v) => (v == null ? '' : String(v));
 const nowIso = () => new Date().toISOString();
 
 // ============================================================
+//  SECURITY HELPERS
+// ============================================================
+async function scriptHashes(html) {
+  const re = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+  const out = [];
+  let m;
+  while ((m = re.exec(html))) {
+    if (/\bsrc\s*=/i.test(m[1])) continue;
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(m[2]));
+    out.push("'sha256-" + b64(digest) + "'");
+  }
+  return [...new Set(out)];
+}
+
+async function htmlSecurityHeaders(html, kind) {
+  if (kind === 'admin') {
+    return {
+      'content-security-policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests",
+      'x-robots-tag': 'noindex, nofollow',
+      'cache-control': 'no-store',
+    };
+  }
+  const hashes = await scriptHashes(html);
+  return {
+    'content-security-policy': "default-src 'self'; script-src 'self' " + hashes.join(' ') + "; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests",
+    'cache-control': 'no-cache',
+  };
+}
+
+async function readJson(request, max = MAX_JSON) {
+  const ct = (request.headers.get('content-type') || '').toLowerCase();
+  if (!ct.startsWith('application/json')) return { error: 'Content-Type must be application/json.', status: 415 };
+  const len = Number(request.headers.get('content-length') || 0);
+  if (len && len > max) return { error: 'Request body is too large.', status: 413 };
+  let text;
+  try { text = await request.text(); } catch (_) { return { error: 'Invalid request.', status: 400 }; }
+  if (text.length > max) return { error: 'Request body is too large.', status: 413 };
+  try {
+    const body = JSON.parse(text);
+    return { body: body && typeof body === 'object' && !Array.isArray(body) ? body : {} };
+  } catch (_) { return { error: 'Invalid request.', status: 400 }; }
+}
+
+function passwordProblem(pw) {
+  if (typeof pw !== 'string') return 'Password is required.';
+  if (pw.length < 12) return 'Password must be at least 12 characters.';
+  if (pw.length > 200) return 'Password is too long.';
+  const classes = [/[a-z]/.test(pw), /[A-Z]/.test(pw), /[0-9]/.test(pw), /[^A-Za-z0-9]/.test(pw)].filter(Boolean).length;
+  if (classes < 3) return 'Password must mix at least three of: lowercase, uppercase, numbers and symbols.';
+  return '';
+}
+
+async function tooManyAttempts(env, keys) {
+  const now = Date.now();
+  for (const [key, max] of keys) {
+    const row = await env.DB.prepare('SELECT count, first_at FROM login_attempts WHERE key = ?').bind(key).first();
+    if (!row) continue;
+    if (now - row.first_at > LIMITS.windowMs) {
+      await env.DB.prepare('DELETE FROM login_attempts WHERE key = ?').bind(key).run();
+      continue;
+    }
+    if (row.count >= max) return Math.ceil((LIMITS.windowMs - (now - row.first_at)) / 1000);
+  }
+  return 0;
+}
+async function bumpAttempts(env, keys) {
+  const now = Date.now();
+  for (const [key] of keys) {
+    await env.DB.prepare('INSERT INTO login_attempts (key, count, first_at) VALUES (?, 1, ?) ON CONFLICT(key) DO UPDATE SET count = count + 1, first_at = CASE WHEN ? - first_at > ? THEN ? ELSE first_at END')
+      .bind(key, now, now, LIMITS.windowMs, now).run();
+  }
+}
+async function clearAttempts(env, keys) {
+  for (const [key] of keys) await env.DB.prepare('DELETE FROM login_attempts WHERE key = ?').bind(key).run();
+}
+
+async function logEvent(env, request, action, detail = '', ok = true) {
+  try {
+    const now = Date.now();
+    await env.DB.prepare('INSERT INTO security_log (id, at, ip, action, detail, ok) VALUES (?,?,?,?,?,?)')
+      .bind('sec-' + randomHex(8), nowIso(), clientKey(request), str(action, 60), str(detail, 300), ok ? 1 : 0).run();
+    if (Math.random() < 0.05) await env.DB.prepare('DELETE FROM security_log WHERE at < ?').bind(new Date(now - 30 * 86400000).toISOString()).run();
+    if (!ok) console.warn('security-event', action, detail);
+  } catch (e) {
+    console.error('audit log failed', e && e.message);
+  }
+}
+
+const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+function base32Encode(bytes) {
+  let bits = 0, value = 0, out = '';
+  for (const b of bytes) {
+    value = (value << 8) | b; bits += 8;
+    while (bits >= 5) { out += BASE32[(value >>> (bits - 5)) & 31]; bits -= 5; }
+  }
+  if (bits > 0) out += BASE32[(value << (5 - bits)) & 31];
+  return out;
+}
+function base32Decode(text) {
+  const clean = String(text || '').toUpperCase().replace(/[^A-Z2-7]/g, '');
+  let bits = 0, value = 0; const out = [];
+  for (const c of clean) {
+    value = (value << 5) | BASE32.indexOf(c); bits += 5;
+    if (bits >= 8) { out.push((value >>> (bits - 8)) & 255); bits -= 8; }
+  }
+  return new Uint8Array(out);
+}
+async function totpAt(secret, step) {
+  const key = await crypto.subtle.importKey('raw', base32Decode(secret), { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
+  const msg = new Uint8Array(8);
+  let n = step;
+  for (let i = 7; i >= 0; i--) { msg[i] = n & 255; n = Math.floor(n / 256); }
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, msg));
+  const off = sig[sig.length - 1] & 15;
+  const code = (((sig[off] & 127) << 24) | (sig[off + 1] << 16) | (sig[off + 2] << 8) | sig[off + 3]) % 1000000;
+  return String(code).padStart(6, '0');
+}
+async function verifyTotp(secret, code) {
+  if (!/^[0-9]{6}$/.test(String(code || ''))) return 0;
+  const step = Math.floor(Date.now() / 30000);
+  for (const s of [step - 1, step, step + 1]) {
+    const expected = await totpAt(secret, s);
+    let diff = 0;
+    for (let i = 0; i < 6; i++) diff |= expected.charCodeAt(i) ^ code.charCodeAt(i);
+    if (diff === 0) return s;
+  }
+  return 0;
+}
+const normalizeRecovery = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const hashRecovery = (v) => sha256hex('recovery:' + normalizeRecovery(v));
+
+const MP4_BRANDS = ['isom', 'iso2', 'iso3', 'iso4', 'iso5', 'iso6', 'mp41', 'mp42', 'avc1', 'M4V ', 'dash', 'msdh', 'msix'];
+function sniffMedia(u8) {
+  const ascii = (o, l) => { let s = ''; for (let i = o; i < o + l && i < u8.length; i++) s += String.fromCharCode(u8[i]); return s; };
+  if (u8.length >= 3 && u8[0] === 0xFF && u8[1] === 0xD8 && u8[2] === 0xFF) return 'image/jpeg';
+  if (u8.length >= 8 && ascii(0, 8) === '\x89PNG\r\n\x1a\n') return 'image/png';
+  if (u8.length >= 6 && (ascii(0, 6) === 'GIF87a' || ascii(0, 6) === 'GIF89a')) return 'image/gif';
+  if (u8.length >= 12 && ascii(0, 4) === 'RIFF' && ascii(8, 4) === 'WEBP') return 'image/webp';
+  if (u8.length >= 12 && ascii(4, 4) === 'ftyp') {
+    const head = ascii(8, Math.min(64, u8.length - 8));
+    if (head.includes('avif') || head.includes('avis')) return 'image/avif';
+    if (MP4_BRANDS.some((b) => head.includes(b))) return 'video/mp4';
+  }
+  if (u8.length >= 4 && u8[0] === 0x1A && u8[1] === 0x45 && u8[2] === 0xDF && u8[3] === 0xA3) {
+    if (ascii(0, Math.min(64, u8.length)).toLowerCase().includes('webm')) return 'video/webm';
+  }
+  return '';
+}
+
+// ============================================================
 //  SEED DATA — migrated from projects.js and the static site
 // ============================================================
 const SEED_PROJECTS = [
@@ -144,11 +311,11 @@ const SEED_PROJECTS = [
 const DEFAULT_SETTINGS = {
   title: 'Ansh Kamkar — AI & ML Student, Independent App Developer',
   heroName: 'ANSH KAMKAR',
-  heroRole: 'AI & ML STUDENT /\nINDEPENDENT APP DEVELOPER',
+  heroRole: 'AI & ML student /\nIndependent app developer',
   heroNote: 'Independently built.\nConstantly experimenting.',
   heroTagline: 'creating beyond\nthe expected.',
-  introLead: "I'm an engineering student, technology enthusiast and creative developer fascinated by the intersection of artificial intelligence, software, design and interactive experiences.",
-  introAside: 'Curiosity drives the idea.\nExperimentation brings it to life.',
+  introLead: 'I am fascinated by technology and by what happens under the surface. I like to take an idea apart, test what it can do and build a working version on my own. Software, design and emerging tools are where I experiment: I prototype quickly, follow what pulls me in and turn ideas into experiences people can use.',
+  introAside: 'Learn by building.\nBuild to understand.',
   contactLead: 'Have an idea? An interesting project? Or just want to talk about technology?',
   contactNote: 'Open to conversations, collaborations and experiments.',
   footerName: 'ANSH KAMKAR',
@@ -163,8 +330,8 @@ const DEFAULT_SETTINGS = {
 };
 const DEFAULT_ABOUT = {
   name: 'ANSH KAMKAR',
-  kicker: 'STUDENT. DEVELOPER.\nTECHNOLOGY ENTHUSIAST.',
-  lead: 'I study Artificial Intelligence and Machine Learning at MIT ADT University. My interests sit where software, design and interactive experiences overlap.',
+  kicker: 'An independent builder, still figuring things out by making them.',
+  lead: "I'm Ansh, a B.Tech Artificial Intelligence and Machine Learning student at MIT ADT University. My interests sit between machine learning and software development, and I have taught myself to design and build iOS apps on my own with SwiftUI and Xcode. I care about UI/UX, creative technology and interactive experiences, and I keep coming back to 3D, experimentation and tools that are still taking shape. I work in C++ and Java, I'm growing my Python, and I sketch ideas in Figma and Blender.",
   soft: 'I learn best by building.',
   profileImage: '',
 };
@@ -197,6 +364,9 @@ async function ensureDb(env) {
     `CREATE TABLE IF NOT EXISTS admin_users (id INTEGER PRIMARY KEY CHECK (id = 1), password_hash TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS login_attempts (key TEXT PRIMARY KEY, count INTEGER NOT NULL, first_at INTEGER NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS admin_mfa (id INTEGER PRIMARY KEY CHECK (id = 1), secret TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 0, last_step INTEGER NOT NULL DEFAULT 0, recovery TEXT NOT NULL DEFAULT '[]', updated_at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS security_log (id TEXT PRIMARY KEY, at TEXT NOT NULL, ip TEXT NOT NULL DEFAULT '', action TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '', ok INTEGER NOT NULL DEFAULT 1)`,
+    `CREATE INDEX IF NOT EXISTS idx_security_log_at ON security_log (at)`,
     `CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY, name TEXT NOT NULL, lower INTEGER NOT NULL DEFAULT 0, tagline TEXT NOT NULL DEFAULT '', category TEXT NOT NULL DEFAULT '', year TEXT NOT NULL DEFAULT '', accent TEXT NOT NULL DEFAULT '#ffb37a', description TEXT NOT NULL DEFAULT '', overview TEXT NOT NULL DEFAULT '', motivation TEXT NOT NULL DEFAULT '', problem TEXT NOT NULL DEFAULT '', challenges TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', features TEXT NOT NULL DEFAULT '[]', technologies TEXT NOT NULL DEFAULT '[]', process TEXT NOT NULL DEFAULT '[]', thumbnail TEXT NOT NULL DEFAULT '', hero_image TEXT NOT NULL DEFAULT '', github TEXT NOT NULL DEFAULT '', live_demo TEXT NOT NULL DEFAULT '', extra_links TEXT NOT NULL DEFAULT '[]', status TEXT NOT NULL DEFAULT 'draft', featured INTEGER NOT NULL DEFAULT 0, sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS project_sections (id TEXT PRIMARY KEY, project_id TEXT NOT NULL, title TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '', sort_order INTEGER NOT NULL DEFAULT 0)`,
@@ -271,7 +441,7 @@ async function adminCount(env) {
   return row ? row.n : 0;
 }
 function sessionCookie(token, maxAge) {
-  return `${SESSION_COOKIE}=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${maxAge}`;
+  return `${SESSION_COOKIE}=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${maxAge}; Priority=High`;
 }
 function isSameOrigin(request) {
   // Browsers send Sec-Fetch-Site and it cannot be forged by page scripts. It also
@@ -279,10 +449,14 @@ function isSameOrigin(request) {
   const sfs = (request.headers.get('Sec-Fetch-Site') || '').toLowerCase();
   if (sfs) return sfs === 'same-origin' || sfs === 'none';
   const origin = request.headers.get('Origin');
-  if (!origin) return true; // non-browser client without Origin; cookies are SameSite=Strict
-  let originHost;
-  try { originHost = new URL(origin).host.toLowerCase(); } catch (_) { return false; }
-  const hosts = [new URL(request.url).host, request.headers.get('Host'), request.headers.get('X-Forwarded-Host')]
+  if (!origin) return false; // writes need a browser origin signal; blocks blind form CSRF
+  let originUrl;
+  try { originUrl = new URL(origin); } catch (_) { return false; }
+  if (originUrl.protocol !== 'https:' && originUrl.protocol !== 'http:') return false;
+  const reqUrl = new URL(request.url);
+  if (reqUrl.protocol === 'https:' && originUrl.protocol !== 'https:') return false;
+  const originHost = originUrl.host.toLowerCase();
+  const hosts = [reqUrl.host, request.headers.get('Host'), request.headers.get('X-Forwarded-Host')]
     .filter(Boolean).map((h) => String(h).split(',')[0].trim().toLowerCase());
   return hosts.includes(originHost);
 }
@@ -499,75 +673,203 @@ async function handleApi(request, env, url) {
     const count = await adminCount(env);
     if (count > 0) return err('Administrator already exists. Use the login form.', 409);
     if (!env.ADMIN_SETUP_KEY) return err('Setup is locked. Add the ADMIN_SETUP_KEY secret in Sites → Secrets first.', 503);
-    let body;
-    try { body = await request.json(); } catch (_) { return err('Invalid request.'); }
+    const ip = clientKey(request);
+    const setupKeys = [['setup:' + ip, LIMITS.setupIp], ['setup:global', LIMITS.setupGlobal]];
+    const wait = await tooManyAttempts(env, setupKeys);
+    if (wait) {
+      await logEvent(env, request, 'setup_rate_limited', 'retry after ' + wait + 's', false);
+      return json({ error: 'Too many attempts. Try again later.' }, 429, { 'Retry-After': String(wait) });
+    }
+    const parsed = await readJson(request);
+    if (parsed.error) return err(parsed.error, parsed.status);
+    const body = parsed.body;
     const setupKey = str(body.setupKey, 500);
     const password = typeof body.password === 'string' ? body.password : '';
     const okKey = await constantTimeEqual(setupKey, env.ADMIN_SETUP_KEY);
-    if (!okKey) return err('Invalid setup key.', 403);
-    if (password.length < 10) return err('Password must be at least 10 characters.', 400);
-    if (password.length > 200) return err('Password is too long.', 400);
+    if (!okKey) {
+      await bumpAttempts(env, setupKeys);
+      await logEvent(env, request, 'setup_key_failed', 'invalid setup key', false);
+      return err('Invalid setup key.', 403);
+    }
+    const pwIssue = passwordProblem(password);
+    if (pwIssue) return err(pwIssue, 400);
     const hash = await hashPassword(password);
     const now = nowIso();
-    await env.DB.prepare('INSERT INTO admin_users (id, password_hash, created_at, updated_at) VALUES (1, ?, ?, ?)').bind(hash, now, now).run();
+    try {
+      await env.DB.prepare('INSERT INTO admin_users (id, password_hash, created_at, updated_at) VALUES (1, ?, ?, ?)').bind(hash, now, now).run();
+    } catch (_) {
+      return err('Administrator already exists. Use the login form.', 409);
+    }
     await env.DB.prepare('DELETE FROM login_attempts').run();
+    await logEvent(env, request, 'setup_success', 'administrator created', true);
     const s = await startSession(env);
     return json({ ok: true, expiresAt: Date.now() + SESSION_TTL * 1000 }, 200, { 'Set-Cookie': sessionCookie(s.token, s.maxAge) });
   }
 
   if (path === '/api/admin/login' && method === 'POST') {
-    const key = clientKey(request);
-    const now = Date.now();
-    const att = await env.DB.prepare('SELECT count, first_at FROM login_attempts WHERE key = ?').bind(key).first();
-    if (att) {
-      if (now - att.first_at > 15 * 60 * 1000) {
-        await env.DB.prepare('DELETE FROM login_attempts WHERE key = ?').bind(key).run();
-      } else if (att.count >= 8) {
-        const wait = Math.ceil((15 * 60 * 1000 - (now - att.first_at)) / 1000);
-        return json({ error: 'Too many attempts. Try again later.', retryAfter: wait }, 429, { 'Retry-After': String(wait) });
-      }
+    const ip = clientKey(request);
+    const loginKeys = [['login:' + ip, LIMITS.loginIp], ['login:global', LIMITS.loginGlobal]];
+    const wait = await tooManyAttempts(env, loginKeys);
+    if (wait) {
+      await logEvent(env, request, 'login_rate_limited', 'retry after ' + wait + 's', false);
+      return json({ error: 'Too many attempts. Try again later.', retryAfter: wait }, 429, { 'Retry-After': String(wait) });
     }
     const row = await env.DB.prepare('SELECT password_hash FROM admin_users WHERE id = 1').first();
     if (!row) return err('Administrator is not set up yet.', 409);
-    let body;
-    try { body = await request.json(); } catch (_) { return err('Invalid request.'); }
+    const parsed = await readJson(request);
+    if (parsed.error) return err(parsed.error, parsed.status);
+    const body = parsed.body;
     const password = typeof body.password === 'string' ? body.password : '';
     const ok = password.length <= 200 && await verifyPassword(password, row.password_hash);
     if (!ok) {
-      await env.DB.prepare('INSERT INTO login_attempts (key, count, first_at) VALUES (?, 1, ?) ON CONFLICT(key) DO UPDATE SET count = count + 1, first_at = CASE WHEN ? - first_at > 900000 THEN ? ELSE first_at END')
-        .bind(key, now, now, now).run();
-      return err('Incorrect password.', 401);
+      await bumpAttempts(env, loginKeys);
+      await logEvent(env, request, 'login_failed', 'incorrect password', false);
+      return err('Incorrect credentials.', 401);
     }
-    await env.DB.prepare('DELETE FROM login_attempts WHERE key = ?').bind(key).run();
+    const mfa = await env.DB.prepare('SELECT secret, enabled, last_step, recovery FROM admin_mfa WHERE id = 1').first();
+    if (mfa && mfa.enabled) {
+      const code = str(body.code, 64);
+      if (!code) return json({ mfaRequired: true }, 200);
+      let passed = false;
+      if (/^[0-9]{6}$/.test(code)) {
+        const step = await verifyTotp(mfa.secret, code);
+        if (step && step > (mfa.last_step || 0)) {
+          const res = await env.DB.prepare('UPDATE admin_mfa SET last_step = ? WHERE id = 1 AND last_step < ?').bind(step, step).run();
+          if (res && res.meta && res.meta.changes === 1) passed = true;
+        }
+      }
+      if (!passed) {
+        const norm = normalizeRecovery(code);
+        if (norm) {
+          const hashes = parseJson(mfa.recovery, []);
+          const target = await hashRecovery(code);
+          if (hashes.includes(target)) {
+            const rest = hashes.filter((h) => h !== target);
+            await env.DB.prepare('UPDATE admin_mfa SET recovery = ? WHERE id = 1').bind(JSON.stringify(rest)).run();
+            passed = true;
+          }
+        }
+      }
+      if (!passed) {
+        await bumpAttempts(env, loginKeys);
+        await logEvent(env, request, 'mfa_failed', 'invalid authentication code', false);
+        return err('Invalid authentication code.', 401);
+      }
+    }
+    await clearAttempts(env, loginKeys);
+    await logEvent(env, request, 'login_success', 'administrator signed in', true);
     const s = await startSession(env);
     return json({ ok: true, expiresAt: Date.now() + SESSION_TTL * 1000 }, 200, { 'Set-Cookie': sessionCookie(s.token, s.maxAge) });
   }
 
   if (path === '/api/admin/logout' && method === 'POST') {
     const token = parseCookies(request)[SESSION_COOKIE];
-    if (token) await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256hex(token)).run();
+    if (token) {
+      await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256hex(token)).run();
+      await logEvent(env, request, 'logout', 'session ended', true);
+    }
     return json({ ok: true }, 200, { 'Set-Cookie': sessionCookie('', 0) });
   }
 
   if (path === '/api/admin/change-password' && method === 'POST') {
     const auth = await getAuth(request, env);
     if (!auth) return err('Session expired. Sign in again.', 401);
-    let body; try { body = await request.json(); } catch (_) { return err('Invalid request.'); }
+    const pwKeys = [['pw:' + clientKey(request), LIMITS.pwIp]];
+    const wait = await tooManyAttempts(env, pwKeys);
+    if (wait) {
+      await logEvent(env, request, 'password_change_rate_limited', 'retry after ' + wait + 's', false);
+      return json({ error: 'Too many attempts. Try again later.' }, 429, { 'Retry-After': String(wait) });
+    }
+    const parsed = await readJson(request);
+    if (parsed.error) return err(parsed.error, parsed.status);
+    const body = parsed.body;
     const current = typeof body.currentPassword === 'string' ? body.currentPassword : '';
     const next = typeof body.newPassword === 'string' ? body.newPassword : '';
     const row = await env.DB.prepare('SELECT password_hash FROM admin_users WHERE id = 1').first();
-    if (!row || !(await verifyPassword(current, row.password_hash))) return err('Current password is incorrect.', 403);
-    if (next.length < 10 || next.length > 200) return err('New password must be 10–200 characters.', 400);
+    if (!row || !(await verifyPassword(current, row.password_hash))) {
+      await bumpAttempts(env, pwKeys);
+      await logEvent(env, request, 'password_change_failed', 'incorrect current password', false);
+      return err('Current password is incorrect.', 403);
+    }
+    const pwIssue = passwordProblem(next);
+    if (pwIssue) return err(pwIssue, 400);
     const hash = await hashPassword(next);
     await env.DB.prepare('UPDATE admin_users SET password_hash = ?, updated_at = ? WHERE id = 1').bind(hash, nowIso()).run();
-    await env.DB.prepare('DELETE FROM sessions WHERE token_hash != ?').bind(auth.hash).run();
-    return json({ ok: true });
+    await env.DB.prepare('DELETE FROM sessions').run();
+    await clearAttempts(env, pwKeys);
+    await logEvent(env, request, 'password_changed', 'password rotated; all sessions reset', true);
+    const s = await startSession(env);
+    return json({ ok: true, expiresAt: Date.now() + SESSION_TTL * 1000 }, 200, { 'Set-Cookie': sessionCookie(s.token, s.maxAge) });
   }
 
   // ---------- everything below requires auth ----------
   const auth = await getAuth(request, env);
   const expired = parseCookies(request)[SESSION_COOKIE] && !auth;
   if (!auth) return json({ error: expired ? 'Session expired. Sign in again.' : 'Authentication required.', expired: !!expired }, 401, { 'cache-control': 'no-store' });
+
+  // ---------- two-factor authentication (TOTP) ----------
+  if (path === '/api/admin/mfa' && method === 'GET') {
+    const row = await env.DB.prepare('SELECT enabled FROM admin_mfa WHERE id = 1').first();
+    return json({ enabled: !!(row && row.enabled) });
+  }
+  if (path === '/api/admin/mfa/begin' && method === 'POST') {
+    const cur = await env.DB.prepare('SELECT enabled FROM admin_mfa WHERE id = 1').first();
+    if (cur && cur.enabled) return err('Two-factor authentication is already enabled.', 409);
+    const secret = base32Encode(crypto.getRandomValues(new Uint8Array(20)));
+    const now = nowIso();
+    await env.DB.prepare("INSERT INTO admin_mfa (id, secret, enabled, last_step, recovery, updated_at) VALUES (1, ?, 0, 0, '[]', ?) ON CONFLICT(id) DO UPDATE SET secret = excluded.secret, enabled = 0, last_step = 0, recovery = '[]', updated_at = excluded.updated_at").bind(secret, now).run();
+    await logEvent(env, request, 'mfa_setup_started', 'new TOTP secret issued', true);
+    const label = encodeURIComponent('Ansh Kamkar Portfolio:admin');
+    const issuer = encodeURIComponent('Ansh Kamkar Portfolio');
+    return json({ secret, otpauth: `otpauth://totp/${label}?secret=${secret}&issuer=${issuer}&algorithm=SHA1&digits=6&period=30` });
+  }
+  if (path === '/api/admin/mfa/enable' && method === 'POST') {
+    const parsed = await readJson(request);
+    if (parsed.error) return err(parsed.error, parsed.status);
+    const row = await env.DB.prepare('SELECT secret, enabled FROM admin_mfa WHERE id = 1').first();
+    if (!row) return err('Start two-factor setup first.', 409);
+    if (row.enabled) return err('Two-factor authentication is already enabled.', 409);
+    const step = await verifyTotp(row.secret, str(parsed.body.code, 16).trim());
+    if (!step) return err('That code is not valid. Check your device clock and try again.', 400);
+    const codes = Array.from({ length: 8 }, () => randomHex(4) + '-' + randomHex(4));
+    const hashes = await Promise.all(codes.map(hashRecovery));
+    await env.DB.prepare('UPDATE admin_mfa SET enabled = 1, last_step = ?, recovery = ?, updated_at = ? WHERE id = 1').bind(step, JSON.stringify(hashes), nowIso()).run();
+    await logEvent(env, request, 'mfa_enabled', 'TOTP enabled', true);
+    return json({ ok: true, recoveryCodes: codes });
+  }
+  if (path === '/api/admin/mfa/disable' && method === 'POST') {
+    const pwKeys = [['pw:' + clientKey(request), LIMITS.pwIp]];
+    const wait = await tooManyAttempts(env, pwKeys);
+    if (wait) return json({ error: 'Too many attempts. Try again later.' }, 429, { 'Retry-After': String(wait) });
+    const parsed = await readJson(request);
+    if (parsed.error) return err(parsed.error, parsed.status);
+    const current = typeof parsed.body.password === 'string' ? parsed.body.password : '';
+    const code = str(parsed.body.code, 64);
+    const admin = await env.DB.prepare('SELECT password_hash FROM admin_users WHERE id = 1').first();
+    if (!admin || !(await verifyPassword(current, admin.password_hash))) {
+      await bumpAttempts(env, pwKeys);
+      await logEvent(env, request, 'mfa_disable_failed', 'incorrect password', false);
+      return err('Current password is incorrect.', 403);
+    }
+    const row = await env.DB.prepare('SELECT secret, enabled, last_step, recovery FROM admin_mfa WHERE id = 1').first();
+    if (!row || !row.enabled) return json({ ok: true });
+    let okCode = false;
+    const step = await verifyTotp(row.secret, code);
+    if (step && step > (row.last_step || 0)) okCode = true;
+    if (!okCode) {
+      const hashes = parseJson(row.recovery, []);
+      const target = await hashRecovery(code);
+      if (normalizeRecovery(code) && hashes.includes(target)) okCode = true;
+    }
+    if (!okCode) {
+      await logEvent(env, request, 'mfa_disable_failed', 'invalid authentication code', false);
+      return err('Invalid authentication code.', 401);
+    }
+    await env.DB.prepare('DELETE FROM admin_mfa WHERE id = 1').run();
+    await clearAttempts(env, pwKeys);
+    await logEvent(env, request, 'mfa_disabled', 'TOTP disabled', true);
+    return json({ ok: true });
+  }
 
   if (path === '/api/admin/overview' && method === 'GET') {
     const projects = await allProjectsAdmin(env);
@@ -577,12 +879,16 @@ async function handleApi(request, env, url) {
     projects.forEach((p) => recent.push({ type: 'project', id: p.id, title: p.name, updatedAt: p.updatedAt, status: p.status }));
     if (settingsUpdated) recent.push({ type: 'settings', id: 'settings', title: 'Website content', updatedAt: settingsUpdated });
     recent.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+    const mfaRow = await env.DB.prepare('SELECT enabled FROM admin_mfa WHERE id = 1').first();
+    const security = (await env.DB.prepare('SELECT at, ip, action, detail, ok FROM security_log ORDER BY at DESC LIMIT 8').all()).results || [];
     return json({
       published: projects.filter((p) => p.status === 'published').length,
       drafts: projects.filter((p) => p.status === 'draft').length,
       totalProjects: projects.length,
       mediaCount,
       recent: recent.slice(0, 6),
+      security,
+      mfaEnabled: !!(mfaRow && mfaRow.enabled),
       aboutConfigured: !!(await env.DB.prepare("SELECT 1 FROM settings WHERE key = 'about'").first()),
       siteUrl: url.origin,
     });
@@ -609,7 +915,9 @@ async function handleApi(request, env, url) {
   }
   if (path.startsWith('/api/admin/site/') && method === 'PUT') {
     const group = path.slice('/api/admin/site/'.length);
-    let body; try { body = await request.json(); } catch (_) { return err('Invalid request.'); }
+    const parsed = await readJson(request);
+    if (parsed.error) return err(parsed.error, parsed.status);
+    const body = parsed.body;
     if (group === 'settings') {
       const cur = { ...DEFAULT_SETTINGS, ...(await getSetting(env, 'settings', DEFAULT_SETTINGS)) };
       const b = body || {};
@@ -632,9 +940,10 @@ async function handleApi(request, env, url) {
           about: b.nav ? !!b.nav.about : cur.nav.about,
           contact: b.nav ? !!b.nav.contact : cur.nav.contact,
         },
-        contactLinks: (Array.isArray(b.contactLinks) ? b.contactLinks : []).map((l) => ({ label: str(l.label, 60) || 'LINK', value: str(l.value, 200), href: safeUrl(l.href, 500) })).filter((l) => l.value || l.href).slice(0, 12),
+        contactLinks: (Array.isArray(b.contactLinks) ? b.contactLinks : []).map((l) => ({ label: str(l.label, 60) || 'LINK', value: str(l.value, 200), href: safeUrl(l.href, 500) })).filter((l) => l.href).slice(0, 12),
       };
       await putSetting(env, 'settings', next);
+      await logEvent(env, request, 'content_updated', 'settings', true);
       return json({ ok: true, settings: next });
     }
     if (group === 'about') {
@@ -648,6 +957,7 @@ async function handleApi(request, env, url) {
         profileImage: str(b.profileImage, 400),
       };
       await putSetting(env, 'about', next);
+      await logEvent(env, request, 'content_updated', 'about', true);
       return json({ ok: true, about: next });
     }
     if (group === 'skills') {
@@ -658,6 +968,7 @@ async function handleApi(request, env, url) {
       const stmts = [env.DB.prepare('DELETE FROM skills')];
       items.forEach((s) => stmts.push(env.DB.prepare('INSERT INTO skills (id,name,category,proficiency_label,sort_order,published) VALUES (?,?,?,?,?,?)').bind(s.id, s.name, s.category, s.proficiency_label, s.sort_order, s.published)));
       await env.DB.batch(stmts);
+      await logEvent(env, request, 'content_updated', group, true);
       return json({ ok: true, items });
     }
     if (group === 'interests') {
@@ -665,6 +976,7 @@ async function handleApi(request, env, url) {
       const stmts = [env.DB.prepare('DELETE FROM interests')];
       items.forEach((s) => stmts.push(env.DB.prepare('INSERT INTO interests (id,name,sort_order,published) VALUES (?,?,?,?)').bind(s.id, s.name, s.sort_order, s.published)));
       await env.DB.batch(stmts);
+      await logEvent(env, request, 'content_updated', group, true);
       return json({ ok: true, items });
     }
     if (group === 'education') {
@@ -676,6 +988,7 @@ async function handleApi(request, env, url) {
       const stmts = [env.DB.prepare('DELETE FROM education')];
       items.forEach((s) => stmts.push(env.DB.prepare('INSERT INTO education (id,institution,course,start_year,end_year,description,sort_order,published) VALUES (?,?,?,?,?,?,?,?)').bind(s.id, s.institution, s.course, s.start_year, s.end_year, s.description, s.sort_order, s.published)));
       await env.DB.batch(stmts);
+      await logEvent(env, request, 'content_updated', group, true);
       return json({ ok: true, items });
     }
     if (group === 'experience') {
@@ -687,6 +1000,7 @@ async function handleApi(request, env, url) {
       const stmts = [env.DB.prepare('DELETE FROM experience')];
       items.forEach((s) => stmts.push(env.DB.prepare('INSERT INTO experience (id,organisation,role,description,start_date,end_date,link,sort_order,published) VALUES (?,?,?,?,?,?,?,?,?)').bind(s.id, s.organisation, s.role, s.description, s.start_date, s.end_date, s.link, s.sort_order, s.published)));
       await env.DB.batch(stmts);
+      await logEvent(env, request, 'content_updated', group, true);
       return json({ ok: true, items });
     }
     return err('Unknown content group.', 404);
@@ -697,17 +1011,22 @@ async function handleApi(request, env, url) {
     return json({ projects: await allProjectsAdmin(env) });
   }
   if (path === '/api/admin/projects/reorder' && method === 'POST') {
-    let body; try { body = await request.json(); } catch (_) { return err('Invalid request.'); }
+    const parsed = await readJson(request);
+    if (parsed.error) return err(parsed.error, parsed.status);
+    const body = parsed.body;
     const ids = Array.isArray(body.ids) ? body.ids.map((x) => str(x, 80)).filter(Boolean) : [];
     if (!ids.length) return err('No project order received.');
     const existing = (await env.DB.prepare('SELECT id FROM projects').all()).results.map((r) => r.id);
     if (ids.length !== existing.length || !existing.every((id) => ids.includes(id))) return err('Project order does not match the saved projects.', 400);
     const now = nowIso();
     await env.DB.batch(ids.map((id, i) => env.DB.prepare('UPDATE projects SET sort_order = ?, updated_at = ? WHERE id = ?').bind(i + 1, now, id)));
+    await logEvent(env, request, 'projects_reordered', ids.length + ' projects', true);
     return json({ ok: true, projects: await allProjectsAdmin(env) });
   }
   if (path === '/api/admin/projects' && method === 'POST') {
-    let body; try { body = await request.json(); } catch (_) { return err('Invalid request.'); }
+    const parsed = await readJson(request);
+    if (parsed.error) return err(parsed.error, parsed.status);
+    const body = parsed.body;
     const norm = normalizeProjectBody(body || {});
     if (norm.error) return err(norm.error);
     const d = norm.data;
@@ -724,6 +1043,7 @@ async function handleApi(request, env, url) {
       JSON.stringify(d.extra_links), d.status, d.featured, order, now, now
     ).run();
     await saveProjectChildren(env, id, norm.sections, norm.gallery);
+    await logEvent(env, request, 'project_created', id + ' (' + d.status + ')', true);
     return json({ ok: true, project: await fullProject(env, id) }, 201);
   }
   const projMatch = path.match(/^\/api\/admin\/projects\/([A-Za-z0-9_-]+)$/);
@@ -737,7 +1057,9 @@ async function handleApi(request, env, url) {
     if (method === 'PUT') {
       const existing = await env.DB.prepare('SELECT id, sort_order FROM projects WHERE id = ?').bind(id).first();
       if (!existing) return err('Project not found.', 404);
-      let body; try { body = await request.json(); } catch (_) { return err('Invalid request.'); }
+      const parsed = await readJson(request);
+    if (parsed.error) return err(parsed.error, parsed.status);
+    const body = parsed.body;
       const norm = normalizeProjectBody(body || {});
       if (norm.error) return err(norm.error);
       const d = norm.data;
@@ -751,6 +1073,7 @@ async function handleApi(request, env, url) {
         JSON.stringify(d.extra_links), d.status, d.featured, order, now, id
       ).run();
       await saveProjectChildren(env, id, norm.sections, norm.gallery);
+      await logEvent(env, request, 'project_updated', id + ' (' + d.status + ')', true);
       return json({ ok: true, project: await fullProject(env, id) });
     }
     if (method === 'DELETE') {
@@ -762,6 +1085,7 @@ async function handleApi(request, env, url) {
         env.DB.prepare('DELETE FROM projects WHERE id = ?').bind(id),
       ]);
       // media assets stay in the library; files shared with other projects are never removed here
+      await logEvent(env, request, 'project_deleted', id, true);
       return json({ ok: true });
     }
   }
@@ -779,26 +1103,36 @@ async function handleApi(request, env, url) {
     return json({ media: out });
   }
   if (path === '/api/admin/media' && method === 'POST') {
+    const cl = Number(request.headers.get('content-length') || 0);
+    if (cl && cl > MAX_UPLOAD_REQUEST) return err('File is too large. Maximum size is 25 MB.', 413);
     let form;
     try { form = await request.formData(); } catch (_) { return err('Upload must be multipart form data.', 400); }
     const file = form.get('file');
     if (!file || typeof file === 'string' || typeof file.arrayBuffer !== 'function') return err('No file received.', 400);
     const type = String(file.type || '').toLowerCase();
-    const isImage = !!IMAGE_TYPES[type], isVideo = !!VIDEO_TYPES[type];
-    if (!isImage && !isVideo) return err('Unsupported file type. Use JPG, PNG, WebP, GIF, AVIF, MP4 or WebM.', 415);
-    const limit = isImage ? MAX_IMAGE : MAX_VIDEO;
-    if (file.size > limit) return err(`File is too large. Maximum size is ${Math.round(limit / (1024 * 1024))} MB.`, 413);
+    if (type && !IMAGE_TYPES[type] && !VIDEO_TYPES[type]) return err('Unsupported file type. Use JPG, PNG, WebP, GIF, AVIF, MP4 or WebM.', 415);
+    const claimLimit = IMAGE_TYPES[type] ? MAX_IMAGE : MAX_VIDEO;
+    if (file.size > claimLimit) return err(`File is too large. Maximum size is ${Math.round(claimLimit / (1024 * 1024))} MB.`, 413);
     if (file.size === 0) return err('File is empty.', 400);
     const buf = await file.arrayBuffer();
+    if (buf.byteLength > MAX_VIDEO) return err('File is too large. Maximum size is 25 MB.', 413);
+    const detected = sniffMedia(new Uint8Array(buf));
+    if (!detected) return err('Unsupported or invalid file content. Use JPG, PNG, WebP, GIF, AVIF, MP4 or WebM.', 415);
+    if (type && type !== detected) return err('File content does not match its declared type.', 415);
+    const isImage = !!IMAGE_TYPES[detected], isVideo = !!VIDEO_TYPES[detected];
+    const limit = isImage ? MAX_IMAGE : MAX_VIDEO;
+    if (buf.byteLength > limit) return err(`File is too large. Maximum size is ${Math.round(limit / (1024 * 1024))} MB.`, 413);
     const id = 'm-' + randomHex(8);
-    const ext = IMAGE_TYPES[type] || VIDEO_TYPES[type];
+    const ext = IMAGE_TYPES[detected] || VIDEO_TYPES[detected];
     const key = `media/${id}.${ext}`;
-    const originalName = str(file.name || 'upload', 160) || 'upload';
-    const mime = isImage ? type : type;
+    const originalName = str(String(file.name || 'upload').replace(/[\u0000-\u001f\u007f]/g, ''), 160) || 'upload';
+    const mime = detected;
+    const alt = str(form.get('alt') || '', 200);
     const put = await env.FILES.put(key, buf, { httpMetadata: { contentType: mime, cacheControl: 'public, max-age=31536000, immutable' } });
     if (!put) return err('Storage write failed.', 500);
-    await env.DB.prepare('INSERT INTO media_assets (id, key, name, alt, mime, size, created_at) VALUES (?,?,?,?,?,?,?)').bind(id, key, originalName, str(form.get('alt') || '', 200), mime, file.size, nowIso()).run();
-    return json({ ok: true, asset: { id, key, name: originalName, alt: str(form.get('alt') || '', 200), mime, size: file.size, src: mediaUrl(key), isImage, isVideo } }, 201);
+    await env.DB.prepare('INSERT INTO media_assets (id, key, name, alt, mime, size, created_at) VALUES (?,?,?,?,?,?,?)').bind(id, key, originalName, alt, mime, buf.byteLength, nowIso()).run();
+    await logEvent(env, request, 'media_uploaded', key + ' ' + mime, true);
+    return json({ ok: true, asset: { id, key, name: originalName, alt, mime, size: buf.byteLength, src: mediaUrl(key), isImage, isVideo } }, 201);
   }
   const mediaMatch = path.match(/^\/api\/admin\/media\/([A-Za-z0-9_-]+)$/);
   if (mediaMatch) {
@@ -806,10 +1140,13 @@ async function handleApi(request, env, url) {
     const asset = await env.DB.prepare('SELECT * FROM media_assets WHERE id = ?').bind(id).first();
     if (!asset) return err('Media not found.', 404);
     if (method === 'PATCH') {
-      let body; try { body = await request.json(); } catch (_) { return err('Invalid request.'); }
+      const parsed = await readJson(request);
+    if (parsed.error) return err(parsed.error, parsed.status);
+    const body = parsed.body;
       const name = str(body.name, 160) || asset.name;
       const alt = body.alt === undefined ? asset.alt : str(body.alt, 200);
       await env.DB.prepare('UPDATE media_assets SET name = ?, alt = ? WHERE id = ?').bind(name, alt, id).run();
+      await logEvent(env, request, 'media_updated', id, true);
       return json({ ok: true, asset: { id, key: asset.key, name, alt, src: mediaUrl(asset.key) } });
     }
     if (method === 'DELETE') {
@@ -819,6 +1156,7 @@ async function handleApi(request, env, url) {
       if (link) return err('This file is still used in a project gallery. Remove it there before deleting it.', 409);
       await env.FILES.delete(asset.key);
       await env.DB.prepare('DELETE FROM media_assets WHERE id = ?').bind(id).run();
+      await logEvent(env, request, 'media_deleted', id, true);
       return json({ ok: true });
     }
   }
@@ -837,9 +1175,33 @@ async function adminSite(env) {
   };
 }
 
+async function mediaIsPublished(env, key) {
+  const direct = await env.DB.prepare("SELECT 1 AS ok FROM projects WHERE status = 'published' AND (thumbnail = ? OR hero_image = ?) LIMIT 1").bind(key, key).first();
+  if (direct) return true;
+  const gallery = await env.DB.prepare("SELECT 1 AS ok FROM project_media pm JOIN projects p ON p.id = pm.project_id JOIN media_assets m ON m.id = pm.media_id WHERE p.status = 'published' AND m.key = ? LIMIT 1").bind(key).first();
+  return !!gallery;
+}
+
 async function serveMedia(request, env, rawKey) {
   const key = rawKey && !rawKey.startsWith('media/') ? 'media/' + rawKey : rawKey;
   if (!key || key.includes('..') || !/^media\/[A-Za-z0-9._-]+$/.test(key)) return err('Not found.', 404);
+  const asset = await env.DB.prepare('SELECT id FROM media_assets WHERE key = ?').bind(key).first();
+  if (!asset) return err('Not found.', 404);
+  // Only files used by published content are public. Draft and unused uploads stay admin-only.
+  const isPublic = await mediaIsPublished(env, key);
+  if (!isPublic) {
+    const auth = await getAuth(request, env);
+    if (!auth) return err('Not found.', 404);
+  }
+  const mediaHeaders = {
+    'x-content-type-options': 'nosniff',
+    'content-security-policy': "default-src 'none'; sandbox",
+    'content-disposition': 'inline',
+    'cross-origin-resource-policy': 'same-origin',
+    'referrer-policy': 'no-referrer',
+    'strict-transport-security': SECURITY_BASE['strict-transport-security'],
+    'cache-control': isPublic ? 'public, max-age=31536000, immutable' : 'private, no-store',
+  };
   const rangeHeader = request.headers.get('Range');
   let object;
   if (rangeHeader) {
@@ -851,13 +1213,13 @@ async function serveMedia(request, env, rawKey) {
       let start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
       let end = m[1] && m[2] ? Math.min(size - 1, Number(m[2])) : size - 1;
       if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || start >= size) {
-        return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}` } });
+        return new Response(null, { status: 416, headers: { ...mediaHeaders, 'Content-Range': `bytes */${size}` } });
       }
       object = await env.FILES.get(key, { range: { offset: start, length: end - start + 1 } });
       if (!object) return err('Not found.', 404);
       const headers = new Headers({
+        ...mediaHeaders,
         'content-type': object.httpMetadata?.contentType || head.httpMetadata?.contentType || 'application/octet-stream',
-        'cache-control': 'public, max-age=31536000, immutable',
         'accept-ranges': 'bytes',
         'content-range': `bytes ${start}-${end}/${size}`,
         'content-length': String(end - start + 1),
@@ -868,8 +1230,8 @@ async function serveMedia(request, env, rawKey) {
   object = await env.FILES.get(key);
   if (!object) return err('Not found.', 404);
   const headers = new Headers({
+    ...mediaHeaders,
     'content-type': object.httpMetadata?.contentType || 'application/octet-stream',
-    'cache-control': 'public, max-age=31536000, immutable',
     'accept-ranges': 'bytes',
     'etag': object.httpEtag || '',
   });
@@ -886,34 +1248,49 @@ export default {
     const method = request.method.toUpperCase();
 
     try {
-      if (path.startsWith('/api/public/')) {
-        // public API also serves preview for authenticated admins
-        if (path.startsWith('/api/admin/')) return err('Not found.', 404);
-      }
       if (path.startsWith('/api/')) {
+        if (path.startsWith('/api/public/') && !(path === '/api/public/content' && method === 'GET')) return err('Not found.', 404);
         if (!env.DB) return err('CMS database is not attached yet.', 503);
         return await handleApi(request, env, url);
       }
       if (path.startsWith('/media/')) {
-        if (!env.FILES) return err('Media storage is not attached yet.', 503);
-        return await serveMedia(request, env, decodeURIComponent(path.slice('/media/'.length)));
+        if (!env.FILES || !env.DB) return err('Media storage is not attached yet.', 503);
+        let raw;
+        try { raw = decodeURIComponent(path.slice('/media/'.length)); } catch (_) { return err('Not found.', 404); }
+        return await serveMedia(request, env, raw);
+      }
+      if (path === '/robots.txt') {
+        return new Response('User-agent: *\nAllow: /\nDisallow: /admin\n', { headers: withSecurityHeaders({ 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' }) });
       }
       if (path === '/admin' || path === '/admin/' || path === '/admin.html') {
         const assetUrl = new URL('/admin.html', url);
         const res = await env.ASSETS.fetch(new Request(assetUrl.toString(), { method: 'GET', headers: request.headers }));
-        const headers = new Headers(res.headers);
-        headers.set('cache-control', 'no-store');
-        headers.set('x-frame-options', 'DENY');
-        headers.set('x-content-type-options', 'nosniff');
-        headers.set('referrer-policy', 'same-origin');
+        const html = res.ok ? await res.text() : '';
+        const headers = withSecurityHeaders({ 'content-type': 'text/html; charset=utf-8' }, await htmlSecurityHeaders(html, 'admin'));
+        return new Response(html, { status: res.status, headers });
+      }
+      if (path === '/admin.js' || path === '/admin.css') {
+        const res = await env.ASSETS.fetch(request);
+        const headers = withSecurityHeaders(res.headers, { 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' });
         return new Response(res.body, { status: res.status, headers });
       }
-      // admin APIs must never be cached or indexed
-      return await env.ASSETS.fetch(request);
+      if ((path === '/' || path === '/index.html') && (method === 'GET' || method === 'HEAD')) {
+        const res = await env.ASSETS.fetch(request);
+        if (res.ok && (res.headers.get('content-type') || '').toLowerCase().includes('text/html')) {
+          const html = await res.text();
+          const headers = withSecurityHeaders({ 'content-type': 'text/html; charset=utf-8' }, await htmlSecurityHeaders(html, 'public'));
+          return new Response(method === 'HEAD' ? null : html, { status: res.status, headers });
+        }
+        const headers = withSecurityHeaders(res.headers, { 'cache-control': 'no-cache' });
+        return new Response(res.body, { status: res.status, headers });
+      }
+      const res = await env.ASSETS.fetch(request);
+      const headers = withSecurityHeaders(res.headers, path === '/projects.js' ? { 'cache-control': 'no-cache' } : {});
+      return new Response(res.body, { status: res.status, headers });
     } catch (e) {
       console.error('Worker error', e && e.stack || e);
       if (path.startsWith('/api/')) return err('Server error. Please try again.', 500);
-      return new Response('Server error', { status: 500 });
+      return new Response('Server error', { status: 500, headers: withSecurityHeaders({ 'content-type': 'text/plain; charset=utf-8' }) });
     }
   },
 };

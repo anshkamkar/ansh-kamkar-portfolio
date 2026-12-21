@@ -32,9 +32,13 @@
               <button type="button" class="pw-toggle" id="login-pw-toggle" aria-label="Show password" aria-pressed="false">SHOW</button>
             </div>
           </div>
+          <div class="field">
+            <label for="login-code">AUTHENTICATOR CODE <span class="hint">(only if two-factor is enabled)</span></label>
+            <input id="login-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="20" placeholder="123456 or recovery code" />
+          </div>
           <p class="form-msg error" id="login-error" role="alert" hidden></p>
           <button type="submit" class="btn primary wide" id="login-submit"><span>ENTER DASHBOARD</span><i aria-hidden="true">→</i></button>
-          <p class="form-hint">Sessions expire after 12 hours. A password is never stored in the browser or source code.</p>
+          <p class="form-hint">Sessions expire after 12 hours. Add the authenticator code when two-factor authentication is enabled. A password is never stored in the browser or source code.</p>
         </form>
 
         <form id="setup-form" class="form" autocomplete="off" hidden>
@@ -48,20 +52,20 @@
           <div class="field">
             <label for="setup-password">CREATE ADMIN PASSWORD</label>
             <div class="pw-wrap">
-              <input id="setup-password" name="password" type="password" autocomplete="new-password" minlength="10" maxlength="200" required />
+              <input id="setup-password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="200" required />
               <button type="button" class="pw-toggle" data-toggle="setup-password">SHOW</button>
             </div>
           </div>
           <div class="field">
             <label for="setup-confirm">CONFIRM PASSWORD</label>
             <div class="pw-wrap">
-              <input id="setup-confirm" name="confirm" type="password" autocomplete="new-password" minlength="10" maxlength="200" required />
+              <input id="setup-confirm" name="confirm" type="password" autocomplete="new-password" minlength="12" maxlength="200" required />
               <button type="button" class="pw-toggle" data-toggle="setup-confirm">SHOW</button>
             </div>
           </div>
           <p class="form-msg error" id="setup-error" role="alert" hidden></p>
           <button type="submit" class="btn primary wide" id="setup-submit"><span>CREATE ADMINISTRATOR</span><i aria-hidden="true">→</i></button>
-          <p class="form-hint">The setup key is the secret <code>ADMIN_SETUP_KEY</code> saved in Sites → Secrets. Use a password of at least 10 characters. This form closes permanently after the first administrator is created.</p>
+          <p class="form-hint">The setup key is the secret <code>ADMIN_SETUP_KEY</code> saved in Sites → Secrets. Use a password of at least 12 characters that mixes three of: lowercase, uppercase, numbers and symbols. This form closes permanently after the first administrator is created.</p>
         </form>
 
         <div id="locked-msg" class="locked" hidden>

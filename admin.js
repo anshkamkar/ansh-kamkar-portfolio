@@ -17,9 +17,16 @@ const ROUTES = {
 };
 
 const state = {
-  view: 'overview', site: null, projects: [], media: [], overview: null,
+  view: 'overview', site: null, projects: [], media: [], overview: null, mfa: null,
   project: null, isNew: false, dirty: false, booted: false, mediaQuery: '',
 };
+
+function passwordIssue(pw) {
+  if (!pw || pw.length < 12) return 'Password must be at least 12 characters.';
+  const classes = [/[a-z]/.test(pw), /[A-Z]/.test(pw), /[0-9]/.test(pw), /[^A-Za-z0-9]/.test(pw)].filter(Boolean).length;
+  if (classes < 3) return 'Password must mix at least three of: lowercase, uppercase, numbers and symbols.';
+  return '';
+}
 
 const loginView = $('#login-view');
 const appView = $('#app-view');
@@ -108,10 +115,17 @@ async function onLogin(e) {
   e.preventDefault();
   const errBox = $('#login-error'); errBox.hidden = true;
   const pw = $('#login-password').value;
+  const code = ($('#login-code')?.value || '').trim();
   if (!pw) { errBox.textContent = 'Enter your password.'; errBox.hidden = false; return; }
   const btn = $('#login-submit'); setBusy(btn, true, 'CHECKING…');
   try {
-    await api('/api/admin/login', { method: 'POST', body: { password: pw } });
+    const res = await api('/api/admin/login', { method: 'POST', body: { password: pw, code } });
+    if (res && res.mfaRequired) {
+      errBox.textContent = 'Enter the 6-digit code from your authenticator app, or a recovery code.';
+      errBox.hidden = false;
+      $('#login-code')?.focus();
+      return;
+    }
     $('#login-form').reset();
     state.booted = true; enterApp();
   } catch (err) {
@@ -123,7 +137,8 @@ async function onSetup(e) {
   e.preventDefault();
   const errBox = $('#setup-error'); errBox.hidden = true;
   const setupKey = $('#setup-key').value, password = $('#setup-password').value, confirm = $('#setup-confirm').value;
-  if (password.length < 10) { errBox.textContent = 'Password must be at least 10 characters.'; errBox.hidden = false; return; }
+  const issue = passwordIssue(password);
+  if (issue) { errBox.textContent = issue; errBox.hidden = false; return; }
   if (password !== confirm) { errBox.textContent = 'The two passwords do not match.'; errBox.hidden = false; return; }
   const btn = $('#setup-submit'); setBusy(btn, true, 'CREATING…');
   try {
@@ -169,10 +184,10 @@ async function enterApp(status) {
 }
 
 async function loadAll() {
-  const [site, projects, media, overview] = await Promise.all([
-    api('/api/admin/site'), api('/api/admin/projects'), api('/api/admin/media'), api('/api/admin/overview'),
+  const [site, projects, media, overview, mfa] = await Promise.all([
+    api('/api/admin/site'), api('/api/admin/projects'), api('/api/admin/media'), api('/api/admin/overview'), api('/api/admin/mfa'),
   ]);
-  state.site = site; state.projects = projects.projects; state.media = media.media; state.overview = overview;
+  state.site = site; state.projects = projects.projects; state.media = media.media; state.overview = overview; state.mfa = mfa;
 }
 
 async function refreshProjects() {
@@ -241,6 +256,7 @@ async function renderOverview() {
   const o = await api('/api/admin/overview');
   state.overview = o;
   const recent = (o.recent || []).map((r) => `<li><span>${r.type === 'project' ? `<b>${esc(r.title)}</b> <span class="badge small ${esc(r.status)}">${esc(r.status)}</span>` : '<b>Website content</b> <span class="muted">settings, about, skills</span>'}</span><span class="when">${esc(fmtDateTime(r.updatedAt))}</span></li>`).join('') || '<li class="muted">No edits yet.</li>';
+  const security = (o.security || []).map((e) => `<li><span><b>${esc(e.action)}</b>${e.detail ? ` <span class="muted">${esc(e.detail)}</span>` : ''}</span><span class="when">${esc(fmtDateTime(e.at))}${e.ok ? '' : ' · FAILED'}</span></li>`).join('') || '<li class="muted">No security events recorded yet.</li>';
   mainView.innerHTML = `
     <div class="page-head">
       <div><p class="page-kicker">DASHBOARD</p><h1 class="page-title">Overview</h1><p class="page-sub">Manage the portfolio content. Published changes appear on the public site without a redeploy.</p></div>
@@ -266,12 +282,14 @@ async function renderOverview() {
           <li><span class="dot"></span> Database connected. Published projects: ${o.published}</li>
           <li><span class="dot"></span> File storage connected. Media files: ${o.mediaCount}</li>
           <li><span class="dot ${o.published ? '' : 'warn'}"></span> ${o.published ? 'Public website is showing published content' : 'No published projects yet. Publish one to show the deck.'}</li>
+          <li><span class="dot ${o.mfaEnabled ? '' : 'warn'}"></span> ${o.mfaEnabled ? 'Two-factor authentication is enabled' : 'Two-factor authentication is not enabled'}</li>
         </ul>
         <hr class="divider" />
         <button type="button" class="btn ghost sm" data-act="export-backup">EXPORT CONTENT BACKUP ↓</button>
         <p class="note" style="margin-top:10px">Downloads projects, site content and media references as one JSON file.</p>
       </div>
-    </div>`;
+    </div>
+    <div class="card" style="margin-top:18px"><h2 class="card-title">SECURITY ACTIVITY</h2><ul class="recent">${security}</ul></div>`;
 }
 
 async function exportBackup() {
@@ -467,7 +485,7 @@ function renderProjectEditor() {
         <button type="button" class="btn primary sm" data-act="save-project">SAVE</button>
       </div>
     </div>
-    <form id="project-form" autocomplete="off" onsubmit="return false">
+    <form id="project-form" autocomplete="off">
       <div class="card">
         <h2 class="subhead">BASIC INFORMATION</h2>
         <div class="form-grid">
@@ -740,7 +758,7 @@ function renderAbout() {
       <div><p class="page-kicker">CONTENT</p><h1 class="page-title">About Me</h1><p class="page-sub">This text feeds the public About section. Education facts come from the first published Education entry.</p></div>
       <div class="page-actions"><button type="button" class="btn primary" data-act="save-about">SAVE ABOUT</button></div>
     </div>
-    <form id="about-form" autocomplete="off" onsubmit="return false">
+    <form id="about-form" autocomplete="off">
       <div class="card">
         <h2 class="subhead">PROFILE</h2>
         <div class="form-grid">
@@ -818,7 +836,7 @@ function renderSkills() {
       <div><p class="page-kicker">CONTENT</p><h1 class="page-title">Skills &amp; Technologies</h1><p class="page-sub">Shown as “Areas of Practice” in the About section. Order here is the order on the site.</p></div>
       <div class="page-actions"><button type="button" class="btn primary" data-act="save-skills">SAVE SKILLS</button></div>
     </div>
-    <form id="skills-form" autocomplete="off" onsubmit="return false">
+    <form id="skills-form" autocomplete="off">
       <div class="card">
         <div class="row between" style="margin-bottom:12px"><h2 class="card-title" style="margin:0">SKILLS LIST</h2><button type="button" class="btn ghost sm" data-act="add-skill">+ ADD SKILL</button></div>
         <div class="repeat-list" id="skill-rows">${items.map(skillRowHtml).join('')}</div>
@@ -878,7 +896,7 @@ function renderEducation() {
       <div><p class="page-kicker">CONTENT</p><h1 class="page-title">Education &amp; Experience</h1><p class="page-sub">The first published education entry fills the degree and university facts in the About section. Other entries and experience appear in an extra list when present.</p></div>
       <div class="page-actions"><button type="button" class="btn primary" data-act="save-education">SAVE ALL</button></div>
     </div>
-    <form id="education-form" autocomplete="off" onsubmit="return false">
+    <form id="education-form" autocomplete="off">
       <div class="card">
         <div class="row between" style="margin-bottom:12px"><h2 class="card-title" style="margin:0">EDUCATION</h2><button type="button" class="btn ghost sm" data-act="add-edu">+ ADD EDUCATION</button></div>
         <div class="repeat-list" id="edu-rows">${edu.map(eduRowHtml).join('')}</div>
@@ -1040,7 +1058,7 @@ function renderSettings() {
       <div><p class="page-kicker">SITE</p><h1 class="page-title">Website Settings</h1><p class="page-sub">These fields control the hero, intro, contact and footer. The hero name keeps its Bodoni Moda type and liquid interaction.</p></div>
       <div class="page-actions"><button type="button" class="btn primary" data-act="save-settings">SAVE SETTINGS</button></div>
     </div>
-    <form id="settings-form" autocomplete="off" onsubmit="return false">
+    <form id="settings-form" autocomplete="off">
       <div class="card">
         <h2 class="subhead">IDENTITY &amp; HERO</h2>
         <div class="form-grid">
@@ -1082,15 +1100,74 @@ function renderSettings() {
 
     <div class="card" style="margin-top:22px">
       <h2 class="subhead">CHANGE ADMIN PASSWORD</h2>
-      <form id="password-form" class="form-grid" autocomplete="off" onsubmit="return false" data-nodirty>
+      <form id="password-form" class="form-grid" autocomplete="off" data-nodirty>
         <div class="field"><label for="cp-current">CURRENT PASSWORD</label><input id="cp-current" type="password" autocomplete="current-password" maxlength="200" /></div>
-        <div class="field"><label for="cp-new">NEW PASSWORD <span class="hint">(at least 10 characters)</span></label><input id="cp-new" type="password" autocomplete="new-password" minlength="10" maxlength="200" /></div>
-        <div class="field"><label for="cp-confirm">CONFIRM NEW PASSWORD</label><input id="cp-confirm" type="password" autocomplete="new-password" minlength="10" maxlength="200" /></div>
+        <div class="field"><label for="cp-new">NEW PASSWORD <span class="hint">(at least 12 characters, three character types)</span></label><input id="cp-new" type="password" autocomplete="new-password" minlength="12" maxlength="200" /></div>
+        <div class="field"><label for="cp-confirm">CONFIRM NEW PASSWORD</label><input id="cp-confirm" type="password" autocomplete="new-password" minlength="12" maxlength="200" /></div>
         <div class="field" style="justify-content:flex-end"><button type="button" class="btn ghost" data-act="change-password">UPDATE PASSWORD</button></div>
       </form>
-      <p class="note" style="margin-top:10px">Changing the password signs out every other session. This session stays active.</p>
+      <p class="note" style="margin-top:10px">Changing the password signs out every session, then signs this browser in again with a new session.</p>
+    </div>
+
+    <div class="card" style="margin-top:22px" id="mfa-card">
+      <h2 class="subhead">TWO-FACTOR AUTHENTICATION</h2>
+      <div id="mfa-area">${mfaHtml()}</div>
     </div>`;
   state.dirty = false;
+}
+
+function mfaHtml() {
+  const on = !!(state.mfa && state.mfa.enabled);
+  if (on) {
+    return `<p class="note" style="margin-bottom:12px">Two-factor authentication is enabled with an authenticator app. Disabling requires your password and a current code or recovery code.</p>
+      <form id="mfa-disable-form" class="form-grid" autocomplete="off" data-nodirty>
+        <div class="field"><label for="mfa-off-pw">CURRENT PASSWORD</label><input id="mfa-off-pw" type="password" autocomplete="current-password" maxlength="200" /></div>
+        <div class="field"><label for="mfa-off-code">AUTHENTICATOR OR RECOVERY CODE</label><input id="mfa-off-code" type="text" autocomplete="off" maxlength="20" /></div>
+        <div class="field" style="justify-content:flex-end"><button type="button" class="btn danger" data-act="mfa-disable">DISABLE 2FA</button></div>
+      </form>`;
+  }
+  return `<p class="note" style="margin-bottom:12px">Add a second login step with any TOTP authenticator app. You get 8 single-use recovery codes when you turn it on.</p>
+    <button type="button" class="btn ghost" data-act="mfa-begin">ENABLE 2FA</button>`;
+}
+
+async function mfaBegin() {
+  try {
+    const r = await api('/api/admin/mfa/begin', { method: 'POST', body: {} });
+    const area = $('#mfa-area');
+    if (!area) return;
+    area.innerHTML = `<p class="note" style="margin-bottom:10px">Add this key to your authenticator app by manual entry, then enter the 6-digit code it shows. The setup link below is the same key in otpauth format.</p>
+      <div class="field"><span class="field-label">MANUAL KEY</span><div style="font-family:var(--mono);word-break:break-all;padding:8px 0">${esc(r.secret)}</div></div>
+      <p class="note" style="margin-bottom:10px;word-break:break-all">Setup link: ${esc(r.otpauth)}</p>
+      <form id="mfa-confirm-form" class="form-grid" autocomplete="off" data-nodirty>
+        <div class="field"><label for="mfa-code">6-DIGIT CODE</label><input id="mfa-code" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" /></div>
+        <div class="field" style="justify-content:flex-end"><button type="button" class="btn primary" data-act="mfa-confirm">VERIFY &amp; ENABLE</button></div>
+      </form>`;
+  } catch (e) { if (e.status !== 401) toast(e.message, 'error'); }
+}
+
+async function mfaConfirm() {
+  const code = ($('#mfa-code')?.value || '').trim();
+  if (!code) { toast('Enter the code from your authenticator app.', 'error'); return; }
+  try {
+    const r = await api('/api/admin/mfa/enable', { method: 'POST', body: { code } });
+    state.mfa = { enabled: true };
+    const area = $('#mfa-area');
+    if (area) area.innerHTML = `<p class="note" style="margin-bottom:10px">Two-factor authentication is now on. Save these recovery codes somewhere safe. Each code works once and will not be shown again.</p>
+      <ul class="recent">${(r.recoveryCodes || []).map((c) => `<li><span>${esc(c)}</span></li>`).join('')}</ul>
+      <p class="note" style="margin-top:10px">Reload the page to see the disable form in this section.</p>`;
+    toast('Two-factor authentication enabled.', 'ok');
+  } catch (e) { if (e.status !== 401) toast(e.message, 'error'); }
+}
+
+async function mfaDisable() {
+  const password = $('#mfa-off-pw')?.value || '', code = ($('#mfa-off-code')?.value || '').trim();
+  if (!password || !code) { toast('Enter your password and a current or recovery code.', 'error'); return; }
+  try {
+    await api('/api/admin/mfa/disable', { method: 'POST', body: { password, code } });
+    state.mfa = { enabled: false };
+    const area = $('#mfa-area'); if (area) area.innerHTML = mfaHtml();
+    toast('Two-factor authentication disabled.', 'ok');
+  } catch (e) { if (e.status !== 401) toast(e.message, 'error'); }
 }
 
 async function saveSettings() {
@@ -1114,12 +1191,14 @@ async function saveSettings() {
 async function changePassword() {
   const cur = $('#cp-current').value, next = $('#cp-new').value, conf = $('#cp-confirm').value;
   if (!cur) { toast('Enter your current password.', 'error'); return; }
-  if (next.length < 10) { toast('New password must be at least 10 characters.', 'error'); return; }
+  const issue = passwordIssue(next);
+  if (issue) { toast(issue, 'error'); return; }
   if (next !== conf) { toast('The new passwords do not match.', 'error'); return; }
   try {
-    await api('/api/admin/change-password', { method: 'POST', body: { currentPassword: cur, newPassword: next } });
+    const r = await api('/api/admin/change-password', { method: 'POST', body: { currentPassword: cur, newPassword: next } });
     $('#cp-current').value = ''; $('#cp-new').value = ''; $('#cp-confirm').value = '';
-    toast('Password updated. Other sessions were signed out.', 'ok');
+    if (r && r.expiresAt) $('#session-note').textContent = 'SESSION UNTIL ' + new Date(r.expiresAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+    toast('Password updated. All sessions were reset and this browser has a new session.', 'ok');
   } catch (e) { if (e.status !== 401) toast(e.message, 'error'); }
 }
 
@@ -1172,6 +1251,9 @@ document.addEventListener('click', async (e) => {
   if (act === 'save-education') { await saveEducation(); return; }
   if (act === 'save-settings') { await saveSettings(); return; }
   if (act === 'change-password') { await changePassword(); return; }
+  if (act === 'mfa-begin') { await mfaBegin(); return; }
+  if (act === 'mfa-confirm') { await mfaConfirm(); return; }
+  if (act === 'mfa-disable') { await mfaDisable(); return; }
   if (act === 'pick-thumb') { await openMediaPicker({ title: 'Choose thumbnail', accept: 'image', onPick: (a) => setMediaField('thumbnail', a) }); return; }
   if (act === 'pick-hero') { await openMediaPicker({ title: 'Choose hero image', accept: 'image', onPick: (a) => setMediaField('hero', a) }); return; }
   if (act === 'clear-thumb') { setMediaField('thumbnail', null); return; }
@@ -1208,13 +1290,14 @@ document.addEventListener('change', (e) => {
 });
 
 function bindShell() {
+  document.addEventListener('submit', (e) => { if (e.target.closest('#main-view')) e.preventDefault(); });
   $$('#side-nav button').forEach((b) => b.addEventListener('click', () => navigate(b.dataset.route)));
   const brand = document.querySelector('.side-brand');
   if (brand) brand.addEventListener('click', (e) => { e.preventDefault(); navigate('overview'); });
   $('#logout-btn').addEventListener('click', async () => {
     if (!window.confirm('Log out of the admin dashboard?')) return;
     try { await api('/api/admin/logout', { method: 'POST' }); } catch (_) { /* ignore */ }
-    state.dirty = false; state.site = null; state.projects = []; state.media = []; state.view = 'overview';
+    state.dirty = false; state.site = null; state.projects = []; state.media = []; state.mfa = null; state.view = 'overview';
     showLogin('');
   });
   $('#side-toggle').addEventListener('click', () => {
